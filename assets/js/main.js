@@ -1,0 +1,171 @@
+(() => {
+  'use strict';
+  const S = window.SITE || {}, B = document.body, root = B.dataset.root || '', page = B.dataset.page, home = page === 'home';
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const $ = (s, c = document) => c.querySelector(s), $$ = (s, c = document) => [...c.querySelectorAll(s)];
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const p = x => root + x, behavior = reduce ? 'auto' : 'smooth';
+  document.documentElement.classList.add('js');
+  document.title = S.brand + (B.dataset.title ? ' · ' + B.dataset.title : '');
+  const logo = (k, alt = '') => `<img src="${p(S.logos[k])}" width="1841" height="563" alt="${esc(alt)}">`;
+  const waUrl = `https://wa.me/${S.whatsapp}`;
+  const accessHtml = cls => `<div class="${cls}">${(S.access || []).map(a => `<a class="btn-access" href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.label)}</a>`).join('')}</div>`;
+  const anchor = id => (home ? '' : p('index.html')) + '#' + id;
+  const years = new Date().getFullYear();
+
+  /* ---------- Componentes compartidos: header, menú emergente, pie ---------- */
+  const secs = (S.categories || [
+    {id:'fifteen',name:'XV años'},{id:'wedding',name:'Bodas'},{id:'muertos',name:'Día de Muertos'},
+    {id:'lingerie',name:'Lencería'},{id:'maternity',name:'Maternidad'},{id:'advertising',name:'Publicidad'},
+    {id:'portraits',name:'Retratos'},{id:'gastronomy',name:'Gastronomía'},{id:'corporate',name:'Corporativo'}
+  ]).map(c => [c.id, c.name]);
+  $('#site-header').innerHTML = `<header class="hdr" id="hdr"><div class="hdr__in">
+    <ul class="social">${(S.social || []).map(s => `<li><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.name)}</a></li>`).join('')}</ul>
+    <a class="logo" href="${p('index.html')}" aria-label="${esc(S.brand)}, inicio">${logo('n', S.brand)}</a>
+    <button class="menubtn" type="button" aria-haspopup="dialog" aria-controls="menu" aria-expanded="false">Menu-Photo</button></div></header>`;
+  const menu = document.createElement('div');
+  menu.id = 'menu'; menu.className = 'menu'; menu.hidden = true;
+  menu.setAttribute('role', 'dialog'); menu.setAttribute('aria-modal', 'true'); menu.setAttribute('aria-label', 'Menú');
+  menu.innerHTML = `<button class="menu__close" type="button" aria-label="Cerrar menú"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M4 4l16 16M20 4L4 20" stroke="currentColor" stroke-width="1.2" fill="none"/></svg></button>
+    <div class="menu__in"><div class="menu__brand">${logo('w', '')}<h2>${esc(S.brand)}</h2><p>Portfolio</p></div>
+    <nav aria-label="Menú principal"><ul>${secs.map(([id, t]) => `<li><a href="${p((({fifteen:'fifteen',wedding:'wedding',portraits:'portrait'})[id] || id) + '/index.html')}">${esc(t)}.</a></li>`).join('')}<li><a href="${anchor('video')}">Video.</a></li><li><a href="${p('contacto/index.html')}">Contacto.</a></li></ul>${accessHtml('access')}</nav></div>`;
+  B.append(menu);
+  $('#site-footer').innerHTML = `<footer class="ftr"><div class="ftr__logo"><a href="${p('index.html')}" aria-label="${esc(S.brand)}, inicio">${logo('n', S.brand)}</a></div>
+    <div class="ftr__in"><nav aria-label="Pie de página"><ul>${['fifteen', 'portrait', 'wedding'].map(k => `<li><a href="${p(k + '/index.html')}">${k}.</a></li>`).join('')}<li><a href="${p('contacto/index.html')}">Contacto.</a></li></ul></nav>
+    <div>${accessHtml('ftr__access')}<p style="margin-top:14px"><a href="${waUrl}" target="_blank" rel="noopener">WhatsApp ${esc(S.phoneDisplay)}</a> · <a href="mailto:${esc(S.email)}" style="text-transform:none">${esc(S.email)}</a><br>All Rights Reserved © ${years}${S.credit ? '<br>' + esc(S.credit) : ''}</p></div>
+    <a class="up" href="#" aria-label="Volver arriba"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M5 15l7-7 7 7" stroke="currentColor" stroke-width="1.4" fill="none"/></svg></a></div></footer>`;
+
+  const ia = $('#intro-access'); if (ia) ia.outerHTML = accessHtml('access');
+  const hdr = $('#hdr'), btn = $('.menubtn');
+  let last;
+  const openMenu = () => { last = document.activeElement; menu.hidden = false; B.classList.add('lock'); btn.setAttribute('aria-expanded', 'true'); requestAnimationFrame(() => { menu.classList.add('is-open'); $('.menu__close', menu).focus(); }); };
+  const closeMenu = () => { menu.classList.remove('is-open'); B.classList.remove('lock'); btn.setAttribute('aria-expanded', 'false'); setTimeout(() => { if (!menu.classList.contains('is-open')) menu.hidden = true; }, reduce ? 0 : 350); last && last.focus({ preventScroll: true }); };
+  btn.addEventListener('click', openMenu);
+  $('.menu__close', menu).addEventListener('click', closeMenu);
+  menu.addEventListener('click', e => { if (e.target.closest('a')) closeMenu(); else if (e.target === menu) closeMenu(); });
+  const focusables = c => $$('a[href],button:not([disabled]),input,select,textarea', c).filter(n => !n.closest('[hidden]'));
+  document.addEventListener('keydown', e => {
+    const open = !menu.hidden && menu.classList.contains('is-open');
+    if (open && e.key === 'Escape') closeMenu();
+    if (open && e.key === 'Tab') { const f = focusables(menu), a = f[0], z = f[f.length - 1]; if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); } }
+  });
+  /* ---------- Scroll cinematográfico de la home ----------
+     En la referencia, el contenido de cada sección se desplaza normalmente,
+     pero su fotografía permanece anclada al viewport y queda recortada por
+     el límite de la sección. Esa diferencia de movimiento crea el efecto de
+     paneles fotográficos que se revelan uno debajo del otro. */
+  const scrollPanels = home ? $$('[data-scroll-panel]') : [];
+  const scrollMedia = new Map();
+  scrollPanels.forEach(section => {
+    const computed = getComputedStyle(section);
+    const backgroundImage = section.style.backgroundImage || computed.backgroundImage;
+    // data-bg-x / data-bg-y define the photo's focal point. They are especially
+    // important for portrait photos used as full-screen backgrounds: default
+    // center-cropping can cut off the face or leave an awkward half-body crop.
+    const focalX = section.dataset.bgX;
+    const focalY = section.dataset.bgY;
+    const backgroundPosition = (focalX !== undefined || focalY !== undefined)
+      ? `${focalX !== undefined ? focalX : 50}% ${focalY !== undefined ? focalY : 50}%`
+      : (section.style.backgroundPosition || computed.backgroundPosition || 'center center');
+    const media = document.createElement('div');
+    media.className = 'scroll-bg';
+    media.setAttribute('aria-hidden', 'true');
+    media.style.backgroundImage = backgroundImage;
+    media.style.backgroundPosition = backgroundPosition;
+    section.classList.add('has-scroll-bg');
+    section.style.backgroundImage = 'none';
+    section.style.backgroundPosition = 'center center';
+    section.prepend(media);
+    scrollMedia.set(section, media);
+  });
+
+  let scrollFrame = 0;
+  const updateScrollMotion = () => {
+    if (scrollFrame) return;
+    scrollFrame = requestAnimationFrame(() => {
+      const y = window.scrollY || window.pageYOffset || 0;
+      const vh = window.innerHeight || document.documentElement.clientHeight || 1;
+      hdr.classList.toggle('is-scrolled', y > 50);
+
+      scrollPanels.forEach(section => {
+        const media = scrollMedia.get(section);
+        if (!media) return;
+        const rect = section.getBoundingClientRect();
+        // Compensa el movimiento del panel: la imagen queda fija en pantalla,
+        // mientras el borde del section la recorta conforme avanza el scroll.
+        const shift = reduce ? 0 : -rect.top;
+        media.style.setProperty('--scroll-bg-shift', `${shift.toFixed(2)}px`);
+        const progress = Math.max(0, Math.min(1, (vh - rect.top) / (vh + rect.height)));
+        section.style.setProperty('--scroll-progress', progress.toFixed(3));
+      });
+      scrollFrame = 0;
+    });
+  };
+  addEventListener('scroll', updateScrollMotion, { passive: true });
+  addEventListener('resize', updateScrollMotion, { passive: true });
+  addEventListener('orientationchange', updateScrollMotion, { passive: true });
+  updateScrollMotion();
+  $('.up').addEventListener('click', e => { e.preventDefault(); scrollTo({ top: 0, behavior }); });
+
+  /* ---------- Fondo de video (Vimeo, opcional) ---------- */
+  const vp = $('[data-video]');
+  if (vp && S.vimeoId) {
+    const f = document.createElement('iframe');
+    f.src = `https://player.vimeo.com/video/${encodeURIComponent(S.vimeoId)}?background=1&autoplay=1&loop=1&muted=1`;
+    f.className = 'bgvideo'; f.title = 'Video de fondo'; f.tabIndex = -1; f.setAttribute('aria-hidden', 'true'); f.setAttribute('allow', 'autoplay; fullscreen');
+    const mediaLayer = scrollMedia.get(vp);
+    (mediaLayer || vp).append(f);
+  }
+
+  /* ---------- Galería con lightbox (páginas internas, APROXIMACIÓN) ---------- */
+  const gal = $('[data-gallery]');
+  if (gal) {
+    const items = (S.galleries[gal.dataset.gallery] || []).map(i => ({ ...i, src: p(i.src) }));
+    gal.innerHTML = items.map((i, n) => `<figure class="reveal"><button type="button" data-i="${n}" aria-label="Ampliar: ${esc(i.alt)}"><img src="${esc(i.src)}" alt="${esc(i.alt)}"${i.w ? ` width="${i.w}" height="${i.h}"` : ''} loading="lazy"></button></figure>`).join('');
+    const lb = document.createElement('div');
+    lb.className = 'lb'; lb.hidden = true; lb.setAttribute('role', 'dialog'); lb.setAttribute('aria-modal', 'true'); lb.setAttribute('aria-label', 'Foto ampliada');
+    lb.innerHTML = '<button class="lb__x" type="button" aria-label="Cerrar">×</button><button class="lb__p" type="button" aria-label="Anterior">‹</button><button class="lb__n" type="button" aria-label="Siguiente">›</button><figure><img alt=""><figcaption></figcaption></figure>';
+    B.append(lb);
+    let cur = 0, from;
+    const show = n => { cur = (n + items.length) % items.length; const im = $('img', lb); im.src = items[cur].src; im.alt = items[cur].alt; $('figcaption', lb).textContent = `${cur + 1} / ${items.length}`; };
+    const open = n => { from = document.activeElement; show(n); lb.hidden = false; B.classList.add('lock'); $('.lb__x', lb).focus(); };
+    const close = () => { lb.hidden = true; B.classList.remove('lock'); from && from.focus({ preventScroll: true }); };
+    gal.addEventListener('click', e => { const b = e.target.closest('button[data-i]'); if (b) open(+b.dataset.i); });
+    $('.lb__x', lb).onclick = close; $('.lb__p', lb).onclick = () => show(cur - 1); $('.lb__n', lb).onclick = () => show(cur + 1);
+    lb.addEventListener('click', e => { if (e.target === lb) close(); });
+    document.addEventListener('keydown', e => { if (lb.hidden) return; if (e.key === 'Escape') close(); if (e.key === 'ArrowLeft') show(cur - 1); if (e.key === 'ArrowRight') show(cur + 1); });
+  }
+
+  /* ---------- Contacto: validación y envío real por WhatsApp o correo (APROXIMACIÓN) ---------- */
+  const form = $('#cform');
+  if (form) {
+    const wa = /^\d{10,15}$/.test(S.whatsapp || ''), mail = /^\S+@\S+\.\S+$/.test(S.email || ''), st = $('#status');
+    const direct = $('#direct');
+    direct.innerHTML = (wa ? `<a class="btn btn--wa" href="https://wa.me/${S.whatsapp}" target="_blank" rel="noopener">Escribir por WhatsApp</a><span class="wanum">${esc(S.phoneDisplay)}</span><br>` : '') + (mail ? `<a class="link" href="mailto:${esc(S.email)}">${esc(S.email)}</a>` : '') +
+      (wa || mail ? '' : '<p class="note">Falta configurar tu WhatsApp y correo en <code>assets/js/config.js</code>.</p>');
+    const t = new URLSearchParams(location.search).get('tipo'); if (t && form.tipo.querySelector(`[value="${t}"]`)) form.tipo.value = t;
+    const rules = { nombre: v => v.trim().length >= 2 || 'Escribe tu nombre.', correo: v => /^\S+@\S+\.\S+$/.test(v) || 'Escribe un correo válido, como nombre@dominio.com.', tipo: v => !!v || 'Elige el tipo de sesión.', mensaje: v => v.trim().length >= 10 || 'Cuéntame un poco más (mínimo 10 caracteres).' };
+    const check = n => { const f = form[n], r = rules[n](f.value), e = $('#err-' + n); e.textContent = r === true ? '' : r; f.setAttribute('aria-invalid', r === true ? 'false' : 'true'); return r === true; };
+    Object.keys(rules).forEach(n => { form[n].addEventListener('blur', () => check(n)); form[n].addEventListener('input', () => { if (form[n].getAttribute('aria-invalid') === 'true') check(n); }); });
+    form.addEventListener('submit', e => {
+      e.preventDefault(); st.className = 'status';
+      const bad = Object.keys(rules).filter(n => !check(n)); if (bad.length) { form[bad[0]].focus(); st.textContent = 'Revisa los campos marcados.'; st.classList.add('is-err'); return; }
+      const via = e.submitter ? e.submitter.value : 'whatsapp', tipo = form.tipo.selectedOptions[0].text;
+      const msg = `Hola, soy ${form.nombre.value.trim()}.\nSesión: ${tipo}\n${form.fecha.value ? 'Fecha: ' + form.fecha.value + '\n' : ''}${form.mensaje.value.trim()}\nMi correo: ${form.correo.value.trim()}${form.tel.value ? '\nTel: ' + form.tel.value.trim() : ''}`;
+      if (via === 'whatsapp' && !wa) { st.textContent = 'WhatsApp aún no está configurado. Usa el envío por correo o edita assets/js/config.js.'; st.classList.add('is-err'); return; }
+      if (via === 'correo' && !mail) { st.textContent = 'El correo aún no está configurado en assets/js/config.js.'; st.classList.add('is-err'); return; }
+      if (via === 'whatsapp') window.open(`https://wa.me/${S.whatsapp}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
+      else location.href = `mailto:${S.email}?subject=${encodeURIComponent('Consulta de ' + tipo)}&body=${encodeURIComponent(msg)}`;
+      st.textContent = via === 'whatsapp' ? 'Abrimos WhatsApp con tu mensaje listo. Solo falta que lo envíes.' : 'Abrimos tu app de correo con el mensaje listo. Solo falta que lo envíes.'; st.classList.add('is-ok');
+    });
+  }
+
+  /* ---------- Aviso de aproximación + animaciones de entrada (fadeIn / fadeInLeft) ---------- */
+  if (S.showApproxNotes && B.hasAttribute('data-approx')) {
+    const a = document.createElement('button'); a.type = 'button'; a.className = 'approx'; a.textContent = 'Aproximación pendiente de verificar ✕';
+    a.onclick = () => a.remove(); B.append(a);
+  }
+  const els = $$('.reveal,.reveal-left');
+  if (reduce || !('IntersectionObserver' in window)) els.forEach(n => n.classList.add('is-in'));
+  else { const io = new IntersectionObserver(es => es.forEach(x => { if (x.isIntersecting) { x.target.classList.add('is-in'); io.unobserve(x.target); } }), { threshold: .15 }); els.forEach(n => io.observe(n)); }
+})();

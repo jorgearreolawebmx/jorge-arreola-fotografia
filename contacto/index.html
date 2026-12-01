@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Contacto</title><meta name="description" content="Jorge Arreola Fotografía: XV años, bodas, retratos y video.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@100;200;300;400&display=swap">
+<link rel="stylesheet" href="../assets/css/styles.css">
+<script defer src="../assets/js/config.js"></script><script defer src="../assets/js/main.js"></script></head>
+<body data-page="contacto" data-root="../" data-title="Contacto" data-approx>
+<!-- APROXIMACIÓN PENDIENTE DE VERIFICAR: la página /contacto/ original no estaba en el ZIP (solo se sabe que existe un botón verde de WhatsApp en una plantilla). -->
+<a class="skip" href="#content">Ir al contenido</a>
+<div id="site-header"></div>
+<main id="content">
+  <section class="phero phero--short" style="background-image:url(../assets/img/hero-video.jpg);background-position:50% 6%"><div class="phero__in reveal-left"><h1>Contacto.</h1></div></section>
+  <section class="cgrid">
+    <div class="reveal"><p>Cuéntame qué quieres celebrar o capturar y te respondo con fechas y opciones. <!-- TEXTO PROVISIONAL --></p><div id="direct"></div></div>
+    <form id="cform" class="reveal" novalidate>
+      <div class="field"><label for="nombre">Nombre</label><input id="nombre" name="nombre" autocomplete="name" required aria-describedby="err-nombre"><small class="err" id="err-nombre"></small></div>
+      <div class="row">
+        <div class="field"><label for="correo">Correo</label><input id="correo" name="correo" type="email" autocomplete="email" required aria-describedby="err-correo"><small class="err" id="err-correo"></small></div>
+        <div class="field"><label for="tel">Teléfono (opcional)</label><input id="tel" name="tel" type="tel" autocomplete="tel"></div>
+      </div>
+      <div class="row">
+        <div class="field"><label for="tipo">Tipo de sesión</label><select id="tipo" name="tipo" required aria-describedby="err-tipo"><option value="">Elige una opción</option><option value="fifteen">Fifteen (XV años)</option><option value="wedding">Wedding (boda)</option><option value="portrait">Portrait (retrato)</option><option value="video">Video</option></select><small class="err" id="err-tipo"></small></div>
+        <div class="field"><label for="fecha">Fecha del evento (opcional)</label><input id="fecha" name="fecha" type="date"></div>
+      </div>
+      <div class="field"><label for="mensaje">Mensaje</label><textarea id="mensaje" name="mensaje" rows="5" required aria-describedby="err-mensaje"></textarea><small class="err" id="err-mensaje"></small></div>
+      <div class="actions"><button class="btn" type="submit" value="whatsapp">Enviar por WhatsApp</button><button class="btn" type="submit" value="correo">Enviar por correo</button></div>
+      <p class="status" id="status" role="status" aria-live="polite"></p>
+    </form>
+  </section>
+</main>
+<div id="site-footer"></div>
+</body></html>

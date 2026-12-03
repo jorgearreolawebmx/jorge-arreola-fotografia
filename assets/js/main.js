@@ -158,13 +158,15 @@
 
   async function panelGalleries(gal, catId) {
     const [site] = await Promise.all([getJson('public/site'), loadGalleryLib()]);
-    if (!site.site_photos_imported) return staticGallery(gal);          // el panel aún no recibe las fotos de siempre
     const cat = (site.categories || []).find(c => c.id === catId);
     const sections = (cat?.sections || []).map(s => ({ ...s, galleries: s.galleries.filter(g => g.photo_count > 0) })).filter(s => s.galleries.length);
     const isPortfolio = (s, g) => s.slug === 'portafolio' && g.slug === 'portafolio';
     const portfolio = sections.flatMap(s => s.galleries.filter(g => isPortfolio(s, g)))[0];
-    gal.className = ''; gal.dataset.gallery = ''; gal.innerHTML = '';
-    if (portfolio) {
+    // Mientras el panel no haya recibido las fotos de siempre, se quedan las fijas; después manda el panel.
+    if (!site.site_photos_imported) staticGallery(gal); else { gal.className = ''; gal.innerHTML = ''; }
+    gal.dataset.gallery = '';
+    if (portfolio && site.site_photos_imported) {
+      gal.innerHTML = '';
       const d = await getJson('public/gallery?id=' + encodeURIComponent(portfolio.id));
       window.JAGallery.render(gal, { gallery: { ...d.gallery, name: '', description: '' }, photos: d.photos, layout: d.gallery.layout });
     }

@@ -40,9 +40,12 @@ h1,h2{margin:0;font-weight:100;text-transform:uppercase;line-height:1.15}
 /* Las imágenes de portada se mueven como capas ancladas al viewport.
    El propio panel funciona como máscara durante el desplazamiento. */
 .intro.has-scroll-bg,.panel.has-scroll-bg{background-image:none!important}
-.scroll-bg{position:absolute;left:0;top:0;width:100%;height:100vh;height:100svh;z-index:0;overflow:hidden;
-  background-color:var(--ink);background-repeat:no-repeat;background-size:cover;
-  transform:translate3d(0,var(--scroll-bg-shift,0px),0);will-change:transform;pointer-events:none}
+/* La foto queda fija al viewport (position:fixed) y cada panel la recorta con
+   clip-path. Lo resuelve el navegador sin JavaScript, por eso no tiembla. */
+.has-scroll-bg{clip-path:inset(0)}
+.scroll-bg{position:fixed;left:0;top:0;width:100%;height:100vh;height:100lvh;z-index:0;overflow:hidden;
+  background-color:var(--ink);background-repeat:no-repeat;background-size:cover;pointer-events:none}
+@media (prefers-reduced-motion:reduce){.scroll-bg{position:absolute;height:100%}}
 .scroll-bg .bgvideo{position:absolute;top:50%;left:50%;width:max(100%,177.78vh);height:max(100%,56.25vw);
   transform:translate3d(-50%,-50%,0);border:0;z-index:2;pointer-events:none}
 

@@ -9,6 +9,8 @@ window.SITE = {
   /* LOGOS — reemplaza los 3 archivos de assets/img/ (141×40 px recomendado) o cambia estas rutas */
   logos: { w: 'assets/img/logo-blanco.png', n: 'assets/img/logo-cafe.png', k: 'assets/img/logo-negro.png' },
   phoneDisplay: '961 380 5924',
+  /* PANEL DEL FOTÓGRAFO — servidor (Cloudflare) del ícono de obturador */
+  adminApi: 'https://jorge-arreola-fotografia-admin.pages.dev/api/v2',
   /* ACCESOS */
   access: [
     { label: 'VER AGENDA DISPONIBLE', url: 'https://jorgearreolawebmx.github.io/agenda-jorge-arreola/' },

@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="theme-color" content="#151413">
+<title>Panel · Jorge Arreola Fotografía</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500&display=swap">
+<link rel="stylesheet" href="panel.css">
+<script defer src="../assets/js/config.js"></script><script defer src="panel.js"></script>
+</head>
+<body>
+<noscript><p style="padding:40px;font-family:sans-serif">Activa JavaScript para usar el panel.</p></noscript>
+
+<!-- Acceso -->
+<section class="login" id="login" hidden>
+  <a class="login__back" href="../index.html">← Volver al sitio</a>
+  <form class="login__card" id="login-form" novalidate>
+    <div class="shutter" id="login-shutter" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M14.31 8l5.74 9.94M9.69 8h11.48M7.38 12l5.74-9.94M9.69 16L3.95 6.06M14.31 16H2.83M16.62 12l-5.74 9.94"/></svg>
+    </div>
+    <img class="login__logo" id="login-logo" alt="Jorge Arreola Fotografía" width="160" height="49">
+    <h1 class="login__title">Panel del fotógrafo</h1>
+    <label class="field">
+      <span class="field__label">Contraseña</span>
+      <span class="pass">
+        <input type="password" id="login-pass" name="password" autocomplete="current-password" required maxlength="200" autofocus>
+        <button type="button" class="pass__toggle" data-toggle-pass aria-label="Mostrar contraseña">Ver</button>
+      </span>
+    </label>
+    <p class="login__error" id="login-error" role="alert" aria-live="assertive"></p>
+    <button class="btn btn--primary btn--block" type="submit" id="login-btn">Entrar</button>
+  </form>
+</section>
+
+<!-- Panel -->
+<div class="app" id="app" hidden>
+  <header class="top">
+    <button class="icon-btn top__menu" type="button" id="nav-toggle" aria-controls="side" aria-expanded="false" aria-label="Abrir menú">
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>
+    </button>
+    <a class="top__brand" href="#/"><img id="top-logo" alt="Jorge Arreola Fotografía" width="120" height="37"><span>Panel</span></a>
+    <div class="top__actions">
+      <a class="btn btn--ghost top__site" href="../index.html" target="_blank" rel="noopener">Ver sitio</a>
+      <div class="menu-wrap">
+        <button class="icon-btn" type="button" id="account-btn" aria-haspopup="menu" aria-expanded="false" aria-label="Cuenta">
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="8.5" r="3.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M4.8 19.5c1.4-3.3 4-4.9 7.2-4.9s5.8 1.6 7.2 4.9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        </button>
+        <div class="dropdown" id="account-menu" role="menu" hidden>
+          <button type="button" role="menuitem" data-act="password">Cambiar contraseña</button>
+          <button type="button" role="menuitem" data-act="logout">Cerrar sesión</button>
+        </div>
+      </div>
+    </div>
+  </header>
+  <aside class="side" id="side" aria-label="Portafolio"></aside>
+  <div class="scrim" id="scrim" hidden></div>
+  <main class="main" id="main" tabindex="-1"></main>
+</div>
+
+<div class="dropveil" id="dropveil" aria-hidden="true"><div class="dropveil__msg"><strong>Suelta las fotos</strong><span id="dropveil-hint">sobre una galería, sección o categoría</span></div></div>
+<section class="queue" id="queue" hidden aria-live="polite"></section>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<dialog class="dlg" id="dlg"></dialog>
+<input type="file" id="file-pick" multiple accept="image/*,.heic,.heif,.tif,.tiff" hidden>
+</body></html>

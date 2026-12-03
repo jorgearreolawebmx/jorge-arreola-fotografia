@@ -22,7 +22,8 @@
   $('#site-header').innerHTML = `<header class="hdr" id="hdr"><div class="hdr__in">
     <ul class="social">${(S.social || []).map(s => `<li><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.name)}</a></li>`).join('')}</ul>
     <a class="logo" href="${p('index.html')}" aria-label="${esc(S.brand)}, inicio">${logo('n', S.brand)}</a>
-    <button class="menubtn" type="button" aria-haspopup="dialog" aria-controls="menu" aria-expanded="false">Menu-Photo</button></div></header>`;
+    <div class="hdr__end"><a class="shutter-link" href="${p('panel/index.html')}" aria-label="Acceso del fotógrafo" title="Acceso del fotógrafo"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M14.31 8l5.74 9.94M9.69 8h11.48M7.38 12l5.74-9.94M9.69 16L3.95 6.06M14.31 16H2.83M16.62 12l-5.74 9.94"/></svg></a>
+    <button class="menubtn" type="button" aria-haspopup="dialog" aria-controls="menu" aria-expanded="false">Menu-Photo</button></div></div></header>`;
   const menu = document.createElement('div');
   menu.id = 'menu'; menu.className = 'menu'; menu.hidden = true;
   menu.setAttribute('role', 'dialog'); menu.setAttribute('aria-modal', 'true'); menu.setAttribute('aria-label', 'Menú');

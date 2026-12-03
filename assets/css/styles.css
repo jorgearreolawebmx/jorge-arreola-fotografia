@@ -190,3 +190,80 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--accent)}
 /* Brand update: white header and sand-brown identity */
 :root{--accent:#D6B58A;--pink:#D6B58A}
 .hdr .logo img{object-fit:contain}.menu__brand p{color:#777}.menu nav a{color:#24211e}
+
+/* ===== Ajustes responsive: escritorio, tablet y móvil =====
+   Botones con área táctil mínima de 44 px, textos legibles (mínimo 10-11 px)
+   y ningún elemento más ancho que la pantalla. El diseño de escritorio no cambia. */
+html{overflow-x:clip}
+.hdr__in{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
+.menubtn{white-space:nowrap;min-height:44px}
+.ftr{grid-template-columns:minmax(200px,28%) minmax(0,1fr)}
+.ftr__in{min-width:0}
+.ftr p{overflow-wrap:anywhere}
+.btn-access,.cta--solid{text-align:center}
+
+/* Tablet (768-1024 px) */
+@media (min-width:768px) and (max-width:1024px){
+ .logo{width:220px;margin:0 16px}
+ .social{gap:14px;font-size:12px;letter-spacing:2px}
+ .menubtn{padding:12px 14px;letter-spacing:2px}
+ .intro__inner{grid-template-columns:minmax(0,1fr) auto}
+ .intro__nav a{font-size:clamp(1rem,2.3vw,1.4rem);letter-spacing:.22em}
+ .ftr{grid-template-columns:minmax(0,1fr)}
+ .ftr__logo{padding:24px}
+}
+
+/* Móvil (hasta 767 px) */
+@media (max-width:767px){
+ .hdr__in{grid-template-columns:minmax(0,1fr) auto}
+ .logo{width:min(200px,52vw);margin:0 0 0 10px}
+ .menubtn{padding:12px 14px;margin-right:4px;font-size:12px;letter-spacing:2px}
+ .intro__eyebrow{font-size:10px;letter-spacing:2px}
+ .intro__nav-label{font-size:11px}
+ .intro__scroll-label{font-size:10px;letter-spacing:1.6px}
+ .intro__nav{gap:2px 18px}
+ .intro__nav a{white-space:nowrap;padding:6px 0;font-size:clamp(.95rem,4.3vw,1.3rem);letter-spacing:.14em}
+ .intro__nav a[href="#muertos"]{grid-column:1/-1}
+ .access{width:100%;max-width:360px;gap:12px}
+ .access .btn-access{width:100%;padding:14px 16px;font-size:11px;letter-spacing:2.4px}
+ .cta{padding:12px 0;min-height:44px}
+ .ftr{grid-template-columns:minmax(0,1fr)}
+ .ftr__logo{padding:22px}
+ .ftr__in{width:100%;gap:22px;padding:24px 22px 32px}
+ .ftr ul{gap:0 24px}
+ .ftr ul a{display:inline-block;padding:11px 0}
+ .ftr p{line-height:1.6}
+ .ftr p a{display:inline-block;padding:10px 0}
+ .ftr__access{width:100%}
+ .ftr .btn-access{flex:1 1 100%;padding:14px 16px}
+}
+
+/* Teléfonos pequeños (hasta 360 px) */
+@media (max-width:360px){
+ .intro__name{letter-spacing:.1em}
+ .intro__nav{column-gap:12px}
+ .intro__nav a{letter-spacing:.1em}
+ .menubtn{padding:12px 10px;letter-spacing:1.5px}
+}
+
+/* Contacto: el correo largo se ajusta en lugar de desbordar */
+.cgrid{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)}
+.cgrid>*{min-width:0}
+.link{overflow-wrap:anywhere}
+@media (max-width:767px){
+ .cgrid{grid-template-columns:minmax(0,1fr)}
+ .cgrid .link{display:inline-block;padding:10px 0}
+ .intro__nav a{padding:8px 0}
+ .field input,.field select,.field textarea{font-size:16px}
+}
+@media (max-width:767px){.ftr p a{letter-spacing:.8px}}
+
+/* Pantallas táctiles (teléfonos y tablets): áreas de toque de al menos 44 px sin cambiar el diseño */
+@media (pointer:coarse){
+ .social a{display:inline-flex;align-items:center;min-height:44px}
+ .ftr ul a,.ftr p a{display:inline-block;padding:11px 0}
+ .intro__nav a{padding-top:7px;padding-bottom:7px}
+}
+@media (min-width:768px) and (max-width:1024px){.intro__scroll-label{font-size:10px}}
+@media (min-width:768px) and (max-width:1024px){.access{flex-direction:column;align-items:stretch;max-width:300px}}
+.intro__scroll-label{font-size:10px}

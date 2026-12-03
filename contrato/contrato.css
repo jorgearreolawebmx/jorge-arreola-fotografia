@@ -10,3 +10,7 @@
 .signature-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:12px}.button-contract{border:1px solid #444;background:transparent;color:#eee;padding:12px 16px;font-size:10px;letter-spacing:1px;text-transform:uppercase;cursor:pointer}.button-contract.primary{background:#eee;color:#111;border-color:#eee}.button-contract.secondary:hover{border-color:#b08a52}.fine{font-size:9px!important;color:#777!important}
 .signed-section{text-align:center}.signed-mark{margin:auto;width:55px;height:55px;border:1px solid #b08a52;color:#b08a52;border-radius:50%;display:grid;place-items:center;font-size:26px}.signed-section h2{font:500 38px var(--serif);margin:18px 0 8px}.signed-section p{color:#aaa49b;font-size:11px;margin-bottom:22px}
 @media(max-width:700px){.contract-top{display:block}.folio{margin-top:15px}.summary-grid{grid-template-columns:1fr 1fr}.signature-actions{display:grid;grid-template-columns:1fr}.button-contract{width:100%}}
+
+/* Legibilidad en todas las pantallas: ningún texto por debajo de 10 px */
+.secure,.summary-grid span,.signature-label{font-size:10px}
+.fine{font-size:10px!important}

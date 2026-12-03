@@ -1,0 +1,943 @@
+/* Panel del fotógrafo — Jorge Arreola Fotografía (etapa 3).
+   Habla con la API v2 de Cloudflare. Las fotos viajan del navegador directo a Google Drive. */
+(() => {
+  'use strict';
+  const S = window.SITE || {};
+  const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+  const API = ((LOCAL && localStorage.getItem('ja_api')) || (LOCAL ? 'http://localhost:8795/api/v2' : '') || S.adminApi
+    || 'https://jorge-arreola-fotografia-admin.pages.dev/api/v2').replace(/\/+$/, '');
+  const MAX_BYTES = 200 * 1024 * 1024, BATCH = 50, PARALLEL = 3, MIN_PASS = 10;
+  const MIME = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', heic: 'image/heic', heif: 'image/heif', tif: 'image/tiff', tiff: 'image/tiff', gif: 'image/gif' };
+
+  const $ = (s, c = document) => c.querySelector(s), $$ = (s, c = document) => [...c.querySelectorAll(s)];
+  const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+  const icon = {
+    chev: '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    up: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    down: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    left: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    right: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    edit: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>',
+    trash: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>',
+    eye: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>',
+    eyeOff: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 4l16 16M9.9 5.8A9.7 9.7 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a16 16 0 0 1-3 3.7M6.3 7.6C3.9 9.4 2.5 12 2.5 12S6 18.5 12 18.5c1.6 0 3-.4 4.2-1" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
+    close: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
+    upload: '<svg class="dropzone__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M7.5 8.5L12 4l4.5 4.5M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    plus: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
+    min: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>'
+  };
+
+  /* ================================================================ sesión y API */
+  const store = sessionStorage;
+  let token = store.getItem('ja_token') || '', tokenExp = Number(store.getItem('ja_token_exp')) || 0;
+  let mustChange = store.getItem('ja_must_change') === '1';
+  const saveToken = (t, exp) => { token = t; tokenExp = exp; store.setItem('ja_token', t); store.setItem('ja_token_exp', String(exp)); };
+  const clearToken = () => { token = ''; tokenExp = 0; ['ja_token', 'ja_token_exp', 'ja_must_change'].forEach(k => store.removeItem(k)); };
+
+  class ApiError extends Error { constructor(msg, status, data) { super(msg); this.status = status; this.data = data; } }
+  async function api(method, path, body) {
+    if (path.startsWith('admin/') && !token) throw new ApiError('Sesión cerrada.', 401);   // ya no hay sesión: no repetir avisos
+    let r;
+    try {
+      r = await fetch(`${API}/${path}`, { method, headers: { ...(body ? { 'content-type': 'application/json' } : {}), ...(token ? { authorization: 'Bearer ' + token } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    } catch { throw new ApiError('No hay conexión con el servidor. Revisa tu internet e inténtalo de nuevo.', 0); }
+    const data = await r.json().catch(() => ({}));
+    if (r.status === 401 && path.startsWith('admin/')) { sessionEnded(data.error); throw new ApiError(data.error || 'Sesión vencida.', 401, data); }
+    if (!r.ok && r.status !== 207) throw new ApiError(data.error || `Error ${r.status}`, r.status, data);
+    return data;
+  }
+
+  /* ================================================================ avisos y diálogos */
+  function toast(msg, kind = '') {
+    const t = document.createElement('div');
+    t.className = 'toast' + (kind ? ' toast--' + kind : ''); t.textContent = msg;
+    $('#toasts').append(t); setTimeout(() => t.remove(), kind === 'err' ? 7000 : 3800);
+  }
+  const fail = e => { if (e && e.status !== 401) toast(e.message || String(e), 'err'); };
+
+  const dlg = $('#dlg');
+  /** Abre un diálogo. onSubmit(form) puede lanzar un error (se muestra) o devolver el resultado. */
+  function openDialog({ title, body, submit = 'Guardar', cancel = 'Cancelar', danger = false, wide = false, extra = '', onOpen, onSubmit }) {
+    return new Promise(resolve => {
+      dlg.className = 'dlg' + (wide ? ' dlg--wide' : '');
+      dlg.innerHTML = `<form method="dialog" novalidate>
+        <div class="dlg__head"><h2>${esc(title)}</h2><button class="icon-btn" type="button" data-close aria-label="Cerrar">${icon.close}</button></div>
+        <div class="dlg__body">${body}<p class="dlg__err" role="alert"></p></div>
+        <div class="dlg__foot">${extra}${cancel ? `<button class="btn" type="button" data-close>${esc(cancel)}</button>` : ''}${submit ? `<button class="btn ${danger ? 'btn--danger' : 'btn--primary'}" type="submit">${esc(submit)}</button>` : ''}</div></form>`;
+      const form = $('form', dlg), err = $('.dlg__err', dlg);
+      let done = false;
+      const finish = v => { if (done) return; done = true; if (dlg.open) dlg.close(); resolve(v); };
+      $$('[data-close]', dlg).forEach(b => b.addEventListener('click', () => finish(null)));
+      dlg.onclose = () => finish(null);
+      dlg.oncancel = () => finish(null);
+      form.addEventListener('submit', async ev => {
+        ev.preventDefault();
+        const btn = $('button[type=submit]', form); err.textContent = '';
+        if (btn) btn.disabled = true;
+        try { finish(onSubmit ? await onSubmit(form) : true); }
+        catch (e) { err.textContent = e.message || String(e); }
+        finally { if (btn) btn.disabled = false; }
+      });
+      dlg.showModal();
+      onOpen && onOpen(dlg, finish);
+      const first = $('input:not([type=hidden]):not([type=checkbox]),textarea,select', dlg);
+      if (first && !matchMedia('(pointer:coarse)').matches) first.focus();
+    });
+  }
+  const askText = ({ title, label, value = '', submit = 'Guardar', hint = '', multiline = false, required = true }) => openDialog({
+    title, submit,
+    body: `<label class="field"><span class="field__label">${esc(label)}</span>${multiline ? `<textarea name="v" maxlength="4000">${esc(value)}</textarea>` : `<input name="v" value="${esc(value)}" maxlength="120" autocomplete="off">`}${hint ? `<span class="field__hint">${esc(hint)}</span>` : ''}</label>`,
+    onSubmit: f => { const v = f.v.value.trim(); if (required && !v) throw new Error('Escribe un nombre.'); return v; }
+  });
+  const askConfirm = ({ title, text, submit = 'Confirmar', danger = true }) => openDialog({ title, submit, danger, body: `<p>${text}</p>` });
+
+  /* ================================================================ acceso */
+  const loginEl = $('#login'), appEl = $('#app');
+  function showLogin(msg = '') {
+    appEl.hidden = true; loginEl.hidden = false; document.title = 'Acceso · Jorge Arreola Fotografía';
+    $('#login-error').textContent = msg; $('#login-shutter').className = 'shutter';
+    setTimeout(() => $('#login-pass').focus(), 50);
+  }
+  function sessionEnded(msg) { clearToken(); stopAllUploads(); showLogin(msg || 'Tu sesión terminó. Vuelve a entrar.'); }
+  $('[data-toggle-pass]').addEventListener('click', e => {
+    const i = $('#login-pass'), show = i.type === 'password';
+    i.type = show ? 'text' : 'password'; e.currentTarget.textContent = show ? 'Ocultar' : 'Ver';
+    e.currentTarget.setAttribute('aria-label', show ? 'Ocultar contraseña' : 'Mostrar contraseña');
+  });
+  $('#login-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const pass = $('#login-pass').value, btn = $('#login-btn'), sh = $('#login-shutter'), card = $('#login-form');
+    if (!pass) { $('#login-error').textContent = 'Escribe la contraseña.'; return; }
+    btn.disabled = true; btn.textContent = 'Entrando…'; sh.className = 'shutter is-busy'; $('#login-error').textContent = '';
+    try {
+      const r = await fetch(`${API}/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ password: pass }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || !d.token) throw new Error(d.error || 'No se pudo entrar.');
+      saveToken(d.token, d.expires_at); mustChange = !!d.must_change_password; store.setItem('ja_must_change', mustChange ? '1' : '0');
+      $('#login-pass').value = ''; sh.className = 'shutter is-open';
+      setTimeout(startApp, 450);
+    } catch (err) {
+      sh.className = 'shutter';
+      $('#login-error').textContent = err.message === 'Failed to fetch' ? 'No hay conexión con el servidor.' : err.message;
+      card.classList.remove('is-shake'); void card.offsetWidth; card.classList.add('is-shake');
+      $('#login-pass').select();
+    } finally { btn.disabled = false; btn.textContent = 'Entrar'; }
+  });
+
+  /* ================================================================ estado y árbol */
+  let tree = { categories: [] };
+  const openNodes = new Set(JSON.parse(localStorage.getItem('ja_open') || '[]'));
+  const saveOpen = () => localStorage.setItem('ja_open', JSON.stringify([...openNodes]));
+  const find = {
+    cat: id => tree.categories.find(c => c.id === id),
+    sec: id => { for (const c of tree.categories) { const s = c.sections.find(x => x.id === id); if (s) return { cat: c, sec: s }; } return null; },
+    gal: id => { for (const c of tree.categories) for (const s of c.sections) { const g = s.galleries.find(x => x.id === id); if (g) return { cat: c, sec: s, gal: g }; } return null; }
+  };
+  const allGalleries = () => tree.categories.flatMap(c => c.sections.flatMap(s => s.galleries.map(g => ({ ...g, cat: c, sec: s }))));
+
+  async function loadTree() { tree = await api('GET', 'admin/tree'); renderSide(); }
+
+  function renderSide() {
+    const r = route();
+    const active = (t, id) => r.type === t && r.id === id ? ' is-active' : '';
+    const libCount = tree.categories.reduce((n, c) => n + (c.library_count || 0), 0);
+    const toggle = (key, label) => `<button class="t-toggle" type="button" data-act="toggle" data-key="${key}" aria-expanded="${openNodes.has(key)}" aria-label="${openNodes.has(key) ? 'Contraer' : 'Expandir'} ${esc(label)}">${icon.chev}</button>`;
+    $('#side').innerHTML = `
+      <a class="nav-link${r.type === 'home' ? ' is-active' : ''}" href="#/">Inicio</a>
+      <a class="nav-link${r.type === 'library' ? ' is-active' : ''}" href="#/biblioteca">Biblioteca <span class="count">${libCount || ''}</span></a>
+      <div class="side__label"><span>Portafolio</span></div>
+      <ul class="tree">${tree.categories.map(c => `
+        <li><div class="t-row${active('cat', c.id)}" data-drop="cat:${esc(c.id)}">${toggle('c:' + c.id, c.name)}
+          <a href="#/c/${encodeURIComponent(c.id)}"><span class="t-name">${esc(c.name)}</span>${c.visible ? '' : '<span class="t-hidden">oculta</span>'}</a></div>
+          ${openNodes.has('c:' + c.id) ? `<ul>${c.sections.map(s => `
+            <li><div class="t-row${active('sec', s.id)}" data-drop="sec:${esc(s.id)}">${toggle('s:' + s.id, s.name)}
+              <a href="#/s/${encodeURIComponent(s.id)}"><span class="t-name">${esc(s.name)}</span>${s.visible ? '' : '<span class="t-hidden">oculta</span>'}</a></div>
+              ${openNodes.has('s:' + s.id) ? `<ul>${s.galleries.map(g => `
+                <li><div class="t-row t-gal${active('gal', g.id)}" data-drop="gal:${esc(g.id)}"><a href="#/g/${encodeURIComponent(g.id)}" title="${esc(g.name)}"><span class="dot${g.visible ? ' dot--on' : ''}" title="${g.visible ? 'Publicada' : 'Oculta'}"></span><span class="t-name">${esc(g.name)}</span></a><span class="count">${g.photo_count || ''}</span></div></li>`).join('') || '<li class="t-empty">Sin galerías</li>'}</ul>` : ''}
+            </li>`).join('') || '<li class="t-empty">Sin secciones</li>'}</ul>` : ''}
+        </li>`).join('')}</ul>
+      <button class="btn btn--ghost side__add" type="button" data-act="new-category">${icon.plus} Nueva categoría</button>`;
+  }
+
+  $('#side').addEventListener('click', async e => {
+    const b = e.target.closest('[data-act]');
+    if (!b) { if (e.target.closest('a') && innerWidth < 1024) closeNav(); return; }
+    if (b.dataset.act === 'toggle') { const k = b.dataset.key; openNodes.has(k) ? openNodes.delete(k) : openNodes.add(k); saveOpen(); renderSide(); }
+    if (b.dataset.act === 'new-category') newCategory();
+  });
+
+  /* Menú lateral en tablet/móvil */
+  const navBtn = $('#nav-toggle'), scrim = $('#scrim');
+  const openNav = () => { document.body.classList.add('nav-open'); navBtn.setAttribute('aria-expanded', 'true'); scrim.hidden = false; };
+  const closeNav = () => { document.body.classList.remove('nav-open'); navBtn.setAttribute('aria-expanded', 'false'); scrim.hidden = true; };
+  navBtn.addEventListener('click', () => document.body.classList.contains('nav-open') ? closeNav() : openNav());
+  scrim.addEventListener('click', closeNav);
+
+  /* Cuenta */
+  const accBtn = $('#account-btn'), accMenu = $('#account-menu');
+  accBtn.addEventListener('click', e => { e.stopPropagation(); accMenu.hidden = !accMenu.hidden; accBtn.setAttribute('aria-expanded', String(!accMenu.hidden)); });
+  document.addEventListener('click', () => { accMenu.hidden = true; accBtn.setAttribute('aria-expanded', 'false'); });
+  accMenu.addEventListener('click', e => {
+    const a = e.target.closest('[data-act]')?.dataset.act;
+    if (a === 'password') changePassword();
+    if (a === 'logout') logout();
+  });
+  async function logout() {
+    if (uploadsBusy() && !await askConfirm({ title: 'Hay fotos subiéndose', text: 'Si cierras sesión ahora se cancelarán las subidas pendientes.', submit: 'Cerrar sesión' })) return;
+    await api('POST', 'auth/logout').catch(() => {});
+    clearToken(); stopAllUploads(); location.hash = '#/'; showLogin('Cerraste sesión.');
+  }
+  function changePassword() {
+    openDialog({
+      title: 'Cambiar contraseña', submit: 'Cambiar contraseña',
+      body: `<label class="field"><span class="field__label">Contraseña actual</span><input type="password" name="cur" autocomplete="current-password" required></label>
+        <label class="field"><span class="field__label">Nueva contraseña</span><input type="password" name="n1" autocomplete="new-password" minlength="${MIN_PASS}" required><span class="field__hint">Al menos ${MIN_PASS} caracteres. Las demás sesiones abiertas se cerrarán.</span></label>
+        <label class="field"><span class="field__label">Repite la nueva contraseña</span><input type="password" name="n2" autocomplete="new-password" required></label>`,
+      onSubmit: async f => {
+        if (f.n1.value.length < MIN_PASS) throw new Error(`La nueva contraseña debe tener al menos ${MIN_PASS} caracteres.`);
+        if (f.n1.value !== f.n2.value) throw new Error('Las dos contraseñas nuevas no coinciden.');
+        const r = await api('POST', 'auth/password', { current_password: f.cur.value, new_password: f.n1.value });
+        saveToken(r.token, r.expires_at); mustChange = false; store.setItem('ja_must_change', '0');
+        return true;
+      }
+    }).then(ok => { if (ok) { toast('Contraseña cambiada.', 'ok'); if (route().type === 'home') render(); } });
+  }
+
+  /* ================================================================ rutas */
+  function route() {
+    const h = decodeURIComponent(location.hash.replace(/^#\/?/, ''));
+    const [a, b] = h.split('/');
+    if (a === 'biblioteca') return { type: 'library' };
+    if (a === 'c' && b) return { type: 'cat', id: b };
+    if (a === 's' && b) return { type: 'sec', id: b };
+    if (a === 'g' && b) return { type: 'gal', id: b };
+    return { type: 'home' };
+  }
+  const main = $('#main');
+  let renderSeq = 0;
+  async function render() {
+    const r = route(), seq = ++renderSeq;
+    renderSide();
+    // Al navegar se abre la rama correspondiente del árbol.
+    if (r.type === 'sec') { const f = find.sec(r.id); if (f) openNodes.add('c:' + f.cat.id); }
+    if (r.type === 'gal') { const f = find.gal(r.id); if (f) { openNodes.add('c:' + f.cat.id); openNodes.add('s:' + f.sec.id); } }
+    if (r.type === 'cat') openNodes.add('c:' + r.id);
+    saveOpen(); renderSide();
+    try {
+      if (r.type === 'home') await viewHome(seq);
+      else if (r.type === 'library') await viewLibrary(seq);
+      else if (r.type === 'cat') viewCategory(r.id);
+      else if (r.type === 'sec') viewSection(r.id);
+      else if (r.type === 'gal') await viewGallery(r.id, seq);
+    } catch (e) { if (seq === renderSeq) main.innerHTML = `<div class="notice notice--err">${esc(e.message)}</div>`; }
+  }
+  addEventListener('hashchange', () => { if (!token) return; selected.clear(); sorting = false; render(); main.focus({ preventScroll: true }); scrollTo(0, 0); });
+
+  const crumbs = parts => `<nav class="crumbs" aria-label="Ruta">${parts.map((p, i) => (i ? `<span aria-hidden="true">›</span>` : '') + (p.href ? `<a href="${p.href}">${esc(p.label)}</a>` : `<span>${esc(p.label)}</span>`)).join('')}</nav>`;
+  const visBadge = v => v ? '<span class="badge badge--ok">Visible</span>' : '<span class="badge">Oculta</span>';
+
+  /* ---------------------------------------------------------------- inicio */
+  async function viewHome(seq) {
+    const gals = allGalleries();
+    const photos = gals.reduce((n, g) => n + (g.photo_count || 0), 0);
+    const recent = [...gals].sort((a, b) => (b.updated_at || 0) - (a.updated_at || 0)).slice(0, 8);
+    main.innerHTML = `
+      <div class="vhead"><div class="vhead__title"><h1>Hola, Jorge</h1><p class="vhead__sub">Organiza tu portafolio: arrastra fotos desde tu computadora a cualquier galería del menú.</p></div>
+        <div class="actions"><button class="btn btn--accent" data-act="new-gallery">${icon.plus} Nueva galería</button></div></div>
+      ${mustChange ? `<div class="notice notice--warn"><span>Sigues usando la contraseña inicial. Te recomendamos cambiarla.</span><button class="btn btn--sm" data-act="password">Cambiar contraseña</button></div>` : ''}
+      <div id="drive-status" class="notice notice--warn"><span>Revisando la conexión con Google Drive…</span></div>
+      <div class="stats">
+        <div class="stat"><b>${tree.categories.length}</b><span>Categorías</span></div>
+        <div class="stat"><b>${gals.length}</b><span>Galerías</span></div>
+        <div class="stat"><b>${gals.filter(g => g.visible).length}</b><span>Publicadas</span></div>
+        <div class="stat"><b>${photos}</b><span>Fotos en galerías</span></div>
+      </div>
+      <div class="card"><div class="card__row"><h2 style="margin:0">Galerías recientes</h2></div>
+        <div style="margin-top:14px">${recent.length ? `<div class="gcards">${recent.map(g => galleryCard(g, true)).join('')}</div>` : '<div class="empty">Todavía no hay galerías. Crea la primera con «Nueva galería».</div>'}</div></div>`;
+    api('GET', 'admin/drive-status').then(d => {
+      if (seq !== renderSeq) return;
+      const el = $('#drive-status'); if (!el) return;
+      el.className = 'notice ' + (d.ok ? 'notice--ok' : 'notice--err');
+      el.innerHTML = d.ok
+        ? `<span>Google Drive conectado: las fotos se guardan en <strong>JORGE ARREOLA FOTOGRAFÍA</strong>.</span><a class="btn btn--sm" href="https://drive.google.com/drive/folders/${esc(d.root_folder_id)}" target="_blank" rel="noopener">Abrir carpeta en Drive</a>`
+        : `<span>Google Drive no está listo para subir fotos: ${esc(d.error || 'sin detalle')}</span>`;
+    }).catch(e => { const el = $('#drive-status'); if (el && e.status !== 401) { el.className = 'notice notice--err'; el.textContent = 'No se pudo revisar Google Drive: ' + e.message; } });
+  }
+
+  function galleryCard(g, withPath = false) {
+    const f = withPath ? (g.cat ? g : find.gal(g.id) && { ...g, ...find.gal(g.id) }) : null;
+    return `<article class="gcard" data-drop="gal:${esc(g.id)}" data-id="${esc(g.id)}">
+      <a class="gcard__img" href="#/g/${encodeURIComponent(g.id)}" aria-label="Abrir ${esc(g.name)}">${g.cover ? `<img src="${esc(g.cover)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '<span class="gcard__ph">Sin fotos todavía<br>Arrastra fotos aquí</span>'}</a>
+      <div class="gcard__body"><a class="gcard__name" href="#/g/${encodeURIComponent(g.id)}">${esc(g.name)}</a>
+        <div class="gcard__meta"><span>${f && f.cat ? esc(f.cat.name + ' · ' + f.sec.name) : plural(g.photo_count || 0, 'foto', 'fotos')}</span>${g.visible ? '<span class="badge badge--ok">Publicada</span>' : '<span class="badge">Oculta</span>'}</div>
+        ${withPath ? '' : `<div class="gcard__meta"><span>Orden</span><span class="gcard__tools">
+          <button class="icon-btn" data-act="gal-up" data-id="${esc(g.id)}" aria-label="Mover antes">${icon.left}</button>
+          <button class="icon-btn" data-act="gal-down" data-id="${esc(g.id)}" aria-label="Mover después">${icon.right}</button></span></div>`}
+      </div></article>`;
+  }
+
+  /* ---------------------------------------------------------------- categoría */
+  function viewCategory(id) {
+    const c = find.cat(id);
+    if (!c) { main.innerHTML = '<div class="notice notice--err">Esta categoría ya no existe.</div>'; return; }
+    main.innerHTML = `${crumbs([{ label: 'Inicio', href: '#/' }, { label: 'Categoría' }])}
+      <div class="vhead"><div class="vhead__title"><h1>${esc(c.name)}</h1>${visBadge(c.visible)}
+        <p class="vhead__sub">${plural(c.sections.length, 'sección', 'secciones')} · ${plural(c.sections.reduce((n, s) => n + s.galleries.length, 0), 'galería', 'galerías')}</p></div>
+        <div class="actions">
+          <button class="btn btn--accent" data-act="new-section">${icon.plus} Nueva sección</button>
+          <button class="btn" data-act="rename-cat">${icon.edit} Renombrar</button>
+          <button class="btn" data-act="toggle-cat">${c.visible ? icon.eyeOff + ' Ocultar' : icon.eye + ' Mostrar'}</button>
+          <button class="btn btn--danger" data-act="delete-cat">${icon.trash} Eliminar</button>
+        </div></div>
+      ${c.sections.length ? `<ul class="rows">${c.sections.map((s, i) => `
+        <li class="rowi" data-drop="sec:${esc(s.id)}">
+          <a class="rowi__main" href="#/s/${encodeURIComponent(s.id)}"><strong>${esc(s.name)}</strong><span>${plural(s.galleries.length, 'galería', 'galerías')}${s.visible ? '' : ' · oculta'}</span></a>
+          <span class="rowi__tools">
+            <button class="icon-btn" data-act="sec-up" data-id="${esc(s.id)}" ${i ? '' : 'disabled'} aria-label="Subir ${esc(s.name)}">${icon.up}</button>
+            <button class="icon-btn" data-act="sec-down" data-id="${esc(s.id)}" ${i < c.sections.length - 1 ? '' : 'disabled'} aria-label="Bajar ${esc(s.name)}">${icon.down}</button>
+            <button class="icon-btn" data-act="rename-sec" data-id="${esc(s.id)}" aria-label="Renombrar ${esc(s.name)}">${icon.edit}</button>
+          </span></li>`).join('')}</ul>` : '<div class="empty">Esta categoría todavía no tiene secciones. Crea una con «Nueva sección».</div>'}`;
+  }
+
+  /* ---------------------------------------------------------------- sección */
+  function viewSection(id) {
+    const f = find.sec(id);
+    if (!f) { main.innerHTML = '<div class="notice notice--err">Esta sección ya no existe.</div>'; return; }
+    const { cat: c, sec: s } = f;
+    main.innerHTML = `${crumbs([{ label: 'Inicio', href: '#/' }, { label: c.name, href: '#/c/' + encodeURIComponent(c.id) }])}
+      <div class="vhead"><div class="vhead__title"><h1>${esc(s.name)}</h1>${visBadge(s.visible)}
+        ${s.description ? `<p class="vhead__sub">${esc(s.description)}</p>` : ''}</div>
+        <div class="actions">
+          <button class="btn btn--accent" data-act="new-gallery-here">${icon.plus} Nueva galería</button>
+          <button class="btn" data-act="edit-sec">${icon.edit} Editar</button>
+          <button class="btn" data-act="toggle-sec">${s.visible ? icon.eyeOff + ' Ocultar' : icon.eye + ' Mostrar'}</button>
+          <button class="btn btn--danger" data-act="delete-sec">${icon.trash} Eliminar</button>
+        </div></div>
+      <div data-drop="sec:${esc(s.id)}" style="border-radius:var(--radius)">
+      ${s.galleries.length ? `<div class="gcards">${s.galleries.map(g => galleryCard(g)).join('')}</div>` : '<div class="empty">Sin galerías. Crea una o arrastra fotos aquí para crearla al momento.</div>'}</div>`;
+  }
+
+  /* ---------------------------------------------------------------- galería */
+  let gal = null, photos = [], sorting = false;
+  const selected = new Set();
+
+  async function viewGallery(id, seq) {
+    if (!gal || gal.id !== id) main.innerHTML = '<p class="muted">Cargando galería…</p>';
+    const d = await api('GET', 'admin/galleries/' + encodeURIComponent(id));
+    if (seq !== renderSeq) return;
+    gal = d.gallery; photos = d.photos;
+    drawGallery();
+  }
+
+  function drawGallery() {
+    const g = gal;
+    main.innerHTML = `${crumbs([{ label: 'Inicio', href: '#/' }, { label: g.category?.name || '', href: '#/c/' + encodeURIComponent(g.category?.id || '') }, { label: g.section?.name || '', href: '#/s/' + encodeURIComponent(g.section_id) }])}
+      <div class="vhead"><div class="vhead__title"><h1>${esc(g.name)}</h1>
+          ${g.visible ? '<span class="badge badge--ok">Publicada</span>' : '<span class="badge">Oculta</span>'}
+          ${g.visible && g.has_unpublished_layout ? '<span class="badge badge--warn">Cambios sin publicar</span>' : ''}
+          ${g.description ? `<p class="vhead__sub">${esc(g.description)}</p>` : ''}</div>
+        <div class="actions">
+          ${g.visible ? `<button class="btn" data-act="unpublish">${icon.eyeOff} Ocultar del sitio</button>${g.has_unpublished_layout ? `<button class="btn btn--accent" data-act="publish">Publicar cambios</button>` : ''}`
+                      : `<button class="btn btn--accent" data-act="publish">${icon.eye} Publicar</button>`}
+          <button class="btn" data-act="edit-gal">${icon.edit} Editar</button>
+          ${g.drive_folder_url ? `<a class="btn" href="${esc(g.drive_folder_url)}" target="_blank" rel="noopener">Carpeta en Drive</a>` : ''}
+          <button class="btn btn--danger" data-act="delete-gal">${icon.trash} Eliminar</button>
+        </div></div>
+      <div class="dropzone" data-drop="gal:${esc(g.id)}">${icon.upload}
+        <div class="dropzone__text"><strong>Arrastra aquí fotos o una carpeta completa</strong><span>JPG, PNG, WEBP, HEIC, TIFF · hasta 200 MB por foto · se guardan en Google Drive</span></div>
+        <button class="btn btn--primary" data-act="pick">Elegir fotos</button></div>
+      <div class="gtool"><span class="gtool__count" id="pcount"></span>
+        <div class="actions">${photos.length > 1 ? `<button class="btn btn--sm${sorting ? ' btn--primary' : ''}" data-act="sort">${sorting ? 'Terminar de ordenar' : 'Ordenar'}</button>` : ''}
+          ${photos.length ? `<button class="btn btn--sm" data-act="select-all">${selected.size === photos.length ? 'Quitar selección' : 'Seleccionar todas'}</button>` : ''}</div></div>
+      <div id="selbar"></div>
+      <ul class="pgrid" id="pgrid"></ul>`;
+    drawPhotos();
+  }
+
+  function drawPhotos() {
+    const grid = $('#pgrid'); if (!grid) return;
+    for (const id of [...selected]) if (!photos.some(p => p.id === id)) selected.delete(id);
+    grid.className = 'pgrid' + (selected.size ? ' is-selecting' : '') + (sorting ? ' is-sorting' : '');
+    const desktop = !matchMedia('(pointer:coarse)').matches;
+    grid.innerHTML = photos.map((p, i) => `
+      <li class="ptile${selected.has(p.id) ? ' is-selected' : ''}${p.visible ? '' : ' is-hidden'}" data-id="${esc(p.id)}" ${sorting && desktop ? 'draggable="true"' : ''}>
+        <button class="ptile__img" type="button" data-act="open" aria-label="${sorting ? 'Foto ' + (i + 1) : 'Editar ' + esc(p.filename || 'foto')}"><img src="${esc(p.thumb)}" alt="${esc(p.alt)}" loading="lazy" draggable="false" referrerpolicy="no-referrer" style="object-position:${p.crop_x}% ${p.crop_y}%"></button>
+        ${sorting ? '' : `<label class="ptile__check" title="Seleccionar"><input type="checkbox" data-act="check" ${selected.has(p.id) ? 'checked' : ''} aria-label="Seleccionar ${esc(p.filename || 'foto')}"></label>`}
+        <span class="ptile__badges">${gal.cover_photo_id === p.id ? '<span>Portada</span>' : ''}${p.visible ? '' : '<span>Oculta</span>'}</span>
+        <span class="ptile__name">${esc(p.filename || '')}</span>
+        <div class="ptile__move"><button type="button" data-act="mv-left" ${i ? '' : 'disabled'} aria-label="Mover antes">${icon.left}</button><button type="button" data-act="mv-right" ${i < photos.length - 1 ? '' : 'disabled'} aria-label="Mover después">${icon.right}</button></div>
+      </li>`).join('');
+    $('#pcount').textContent = photos.length ? `${plural(photos.length, 'foto', 'fotos')}${sorting ? ' · arrastra o usa las flechas para cambiar el orden' : ''}` : 'Esta galería no tiene fotos todavía.';
+    const one = selected.size === 1 ? photos.find(p => p.id === [...selected][0]) : null;
+    $('#selbar').innerHTML = selected.size ? `<div class="selbar"><strong>${plural(selected.size, 'foto seleccionada', 'fotos seleccionadas')}</strong>
+      ${one ? `<button class="btn btn--sm" data-act="sel-cover">Usar como portada</button>` : ''}
+      <button class="btn btn--sm" data-act="sel-hide">Ocultar</button><button class="btn btn--sm" data-act="sel-show">Mostrar</button>
+      <button class="btn btn--sm" data-act="sel-move">Mover a otra galería</button>
+      <button class="btn btn--sm btn--danger" data-act="sel-delete">Eliminar</button>
+      <button class="btn btn--sm" data-act="sel-clear">Cancelar</button></div>` : '';
+  }
+
+  /* Ordenar arrastrando (escritorio) */
+  let dragId = null, orderBefore = '';
+  main.addEventListener('dragstart', e => {
+    const t = e.target.closest('.ptile'); if (!t || !sorting) return;
+    dragId = t.dataset.id; orderBefore = photos.map(p => p.id).join();
+    e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/x-ja-photo', dragId);
+    requestAnimationFrame(() => t.classList.add('is-dragging'));
+  });
+  main.addEventListener('dragover', e => {
+    if (!dragId) return;
+    const t = e.target.closest('.ptile'); e.preventDefault();
+    if (!t || t.dataset.id === dragId) return;
+    const dragged = $(`.ptile[data-id="${CSS.escape(dragId)}"]`, main); const r = t.getBoundingClientRect();
+    const after = (e.clientX - r.left) > r.width / 2;
+    t.parentNode.insertBefore(dragged, after ? t.nextSibling : t);
+  });
+  main.addEventListener('dragend', () => {
+    if (!dragId) return;
+    const ids = $$('#pgrid .ptile').map(t => t.dataset.id); dragId = null;
+    if (ids.join() !== orderBefore) { photos = ids.map(id => photos.find(p => p.id === id)); saveOrder(); }
+    drawPhotos();
+  });
+  let orderTimer = 0;
+  function saveOrder() {
+    clearTimeout(orderTimer);
+    orderTimer = setTimeout(async () => {
+      try { await api('POST', `admin/galleries/${gal.id}/photos`, { action: 'reorder', ids: photos.map(p => p.id) }); toast('Orden guardado.', 'ok'); refreshCover(); }
+      catch (e) { fail(e); viewGallery(gal.id, renderSeq); }
+    }, 500);
+  }
+  function refreshCover() { loadTree().catch(() => {}); }
+
+  /* ================================================================ acciones de las vistas */
+  main.addEventListener('change', e => {
+    if (e.target.dataset.act === 'check') {
+      const id = e.target.closest('.ptile').dataset.id;
+      e.target.checked ? selected.add(id) : selected.delete(id); drawPhotos();
+    }
+  });
+  main.addEventListener('click', async e => {
+    const b = e.target.closest('[data-act]'); if (!b || b.dataset.act === 'check') return;
+    const act = b.dataset.act, r = route();
+    try {
+      switch (act) {
+        case 'password': return changePassword();
+        case 'new-gallery': return newGallery({});
+        /* categoría */
+        case 'new-section': return newSection(r.id);
+        case 'rename-cat': return renameCategory(r.id);
+        case 'toggle-cat': { const c = find.cat(r.id); await api('PUT', 'admin/categories/' + encodeURIComponent(c.id), { visible: !c.visible }); toast(c.visible ? 'Categoría oculta en el sitio.' : 'Categoría visible en el sitio.', 'ok'); await loadTree(); return render(); }
+        case 'delete-cat': return deleteCategory(r.id);
+        case 'sec-up': case 'sec-down': return moveSection(b.dataset.id, act === 'sec-up' ? -1 : 1);
+        case 'rename-sec': return editSection(b.dataset.id);
+        /* sección */
+        case 'new-gallery-here': return newGallery({ sectionId: r.id });
+        case 'edit-sec': return editSection(r.id);
+        case 'toggle-sec': { const s = find.sec(r.id).sec; await api('PUT', 'admin/sections/' + s.id, { visible: !s.visible }); toast(s.visible ? 'Sección oculta en el sitio.' : 'Sección visible en el sitio.', 'ok'); await loadTree(); return render(); }
+        case 'delete-sec': return deleteSection(r.id);
+        case 'gal-up': case 'gal-down': return moveGallery(b.dataset.id, act === 'gal-up' ? -1 : 1);
+        /* galería */
+        case 'pick': return pickFiles(files => enqueue(gal, files));
+        case 'publish': await api('POST', `admin/galleries/${gal.id}/publish`); toast('Galería publicada.', 'ok'); await loadTree(); return viewGallery(gal.id, renderSeq);
+        case 'unpublish': await api('POST', `admin/galleries/${gal.id}/unpublish`); toast('La galería ya no se muestra en el sitio.', 'ok'); await loadTree(); return viewGallery(gal.id, renderSeq);
+        case 'edit-gal': return editGallery();
+        case 'delete-gal': return deleteGallery();
+        case 'sort': sorting = !sorting; selected.clear(); return drawGallery();
+        case 'select-all': if (selected.size === photos.length) selected.clear(); else photos.forEach(p => selected.add(p.id)); return drawGallery();
+        case 'open': {
+          const id = b.closest('.ptile').dataset.id;
+          if (sorting) return;
+          if (selected.size) { selected.has(id) ? selected.delete(id) : selected.add(id); return drawPhotos(); }
+          return editPhoto(id);
+        }
+        case 'mv-left': case 'mv-right': {
+          const id = b.closest('.ptile').dataset.id, i = photos.findIndex(p => p.id === id), j = i + (act === 'mv-left' ? -1 : 1);
+          if (j < 0 || j >= photos.length) return;
+          [photos[i], photos[j]] = [photos[j], photos[i]]; drawPhotos();
+          $(`.ptile[data-id="${CSS.escape(id)}"] [data-act="${act}"]`, main)?.focus();
+          return saveOrder();
+        }
+        case 'sel-clear': selected.clear(); return drawGallery();
+        case 'sel-cover': await api('PUT', 'admin/galleries/' + gal.id, { cover_photo_id: [...selected][0] }); gal.cover_photo_id = [...selected][0]; selected.clear(); toast('Portada actualizada.', 'ok'); drawGallery(); return refreshCover();
+        case 'sel-hide': case 'sel-show': return setVisible([...selected], act === 'sel-show');
+        case 'sel-move': return movePhotos([...selected]);
+        case 'sel-delete': return deletePhotos([...selected]);
+        /* biblioteca */
+        case 'lib-more': return libraryMore();
+        case 'lib-add': return libraryAdd();
+        case 'lib-clear': libSel.clear(); return drawLibrary();
+        case 'lib-open': { const id = b.closest('.ptile').dataset.id; libSel.has(id) ? libSel.delete(id) : libSel.add(id); return drawLibrary(); }
+      }
+    } catch (err) { fail(err); }
+  });
+
+  /* ---------- categorías ---------- */
+  async function newCategory() {
+    const name = await askText({ title: 'Nueva categoría', label: 'Nombre', hint: 'Por ejemplo: Bodas, XV años, Retratos.', submit: 'Crear' });
+    if (!name) return;
+    try { const r = await api('POST', 'admin/categories', { name }); await loadTree(); openNodes.add('c:' + r.id); saveOpen(); location.hash = '#/c/' + encodeURIComponent(r.id); toast('Categoría creada.', 'ok'); } catch (e) { fail(e); }
+  }
+  async function renameCategory(id) {
+    const c = find.cat(id); const name = await askText({ title: 'Renombrar categoría', label: 'Nombre', value: c.name });
+    if (!name || name === c.name) return;
+    const r = await api('PUT', 'admin/categories/' + encodeURIComponent(id), { name });
+    driveNote(r, 'Categoría renombrada.'); await loadTree(); render();
+  }
+  async function deleteCategory(id) {
+    const c = find.cat(id);
+    if (c.sections.length || c.library_count) {
+      return openDialog({ title: 'No se puede eliminar todavía', submit: '', cancel: 'Entendido', body: `<p>«${esc(c.name)}» todavía tiene ${plural(c.sections.length, 'sección', 'secciones')}${c.library_count ? ` y ${plural(c.library_count, 'foto', 'fotos')} en la biblioteca` : ''}.</p><p>Elimina o mueve su contenido primero, o usa «Ocultar» para que no aparezca en el sitio.</p>` });
+    }
+    if (!await askConfirm({ title: 'Eliminar categoría', text: `¿Eliminar la categoría «${esc(c.name)}»? Está vacía; no se borra nada de Google Drive.`, submit: 'Eliminar' })) return;
+    await api('DELETE', 'admin/categories/' + encodeURIComponent(id)); toast('Categoría eliminada.', 'ok'); await loadTree(); location.hash = '#/';
+  }
+  /* ---------- secciones ---------- */
+  async function newSection(catId) {
+    const name = await askText({ title: 'Nueva sección', label: 'Nombre', hint: 'Por ejemplo: Save the Date, Wedding Day.', submit: 'Crear' });
+    if (!name) return;
+    const r = await api('POST', 'admin/sections', { category_id: catId, name }); await loadTree();
+    toast('Sección creada.', 'ok'); location.hash = '#/s/' + encodeURIComponent(r.id);
+  }
+  async function editSection(id) {
+    const s = find.sec(id).sec;
+    const res = await openDialog({
+      title: 'Editar sección',
+      body: `<label class="field"><span class="field__label">Nombre</span><input name="name" value="${esc(s.name)}" maxlength="120"></label>
+        <label class="field"><span class="field__label">Descripción (opcional)</span><textarea name="desc" maxlength="2000">${esc(s.description || '')}</textarea></label>`,
+      onSubmit: async f => { const name = f.name.value.trim(); if (!name) throw new Error('Escribe el nombre.'); return api('PUT', 'admin/sections/' + id, { name, description: f.desc.value.trim() }); }
+    });
+    if (res) { driveNote(res, 'Sección actualizada.'); await loadTree(); render(); }
+  }
+  async function deleteSection(id) {
+    const { cat, sec } = find.sec(id);
+    const n = sec.galleries.length;
+    if (!await askConfirm({ title: 'Eliminar sección', text: n ? `«${esc(sec.name)}» tiene ${plural(n, 'galería', 'galerías')}. Se eliminarán del panel y sus fotos pasarán a la Biblioteca. <strong>No se borra nada de Google Drive.</strong>` : `¿Eliminar la sección «${esc(sec.name)}»?`, submit: 'Eliminar sección' })) return;
+    await api('DELETE', `admin/sections/${id}${n ? '?force=1' : ''}`); toast('Sección eliminada.', 'ok'); await loadTree(); location.hash = '#/c/' + encodeURIComponent(cat.id);
+  }
+  async function moveSection(id, dir) {
+    const { cat } = find.sec(id); const ids = cat.sections.map(s => s.id), i = ids.indexOf(id), j = i + dir;
+    if (j < 0 || j >= ids.length) return;
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+    await api('POST', 'admin/sections/reorder', { category_id: cat.id, ids }); await loadTree(); render();
+  }
+  /* ---------- galerías ---------- */
+  async function moveGallery(id, dir) {
+    const { sec } = find.gal(id); const ids = sec.galleries.map(g => g.id), i = ids.indexOf(id), j = i + dir;
+    if (j < 0 || j >= ids.length) return;
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+    await api('POST', 'admin/galleries/reorder', { section_id: sec.id, ids }); await loadTree(); render();
+  }
+  /** Selector categoría → sección → galería (o una nueva). Devuelve la galería elegida/creada. */
+  async function chooseGallery({ title = 'Elegir galería', text = '', catId, sectionId, exclude, submit = 'Continuar', allowNew = true, onlyNew = false } = {}) {
+    if (!tree.categories.length) { toast('Primero crea una categoría.', 'err'); return null; }
+    if (sectionId) catId = find.sec(sectionId)?.cat.id;
+    catId = catId || tree.categories[0].id;
+    return openDialog({
+      title, submit,
+      body: `${text ? `<p>${text}</p>` : ''}
+        <label class="field"><span class="field__label">Categoría</span><select name="cat">${tree.categories.map(c => `<option value="${esc(c.id)}" ${c.id === catId ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
+        <label class="field"><span class="field__label">Sección</span><select name="sec"></select></label>
+        <label class="field"><span class="field__label">Galería</span><select name="gal"></select></label>
+        <label class="field" data-newname hidden><span class="field__label">Nombre de la nueva galería</span><input name="newname" maxlength="120" placeholder="Por ejemplo: Carlos y Fer"></label>`,
+      onOpen: d => {
+        const f = $('form', d);
+        const fillSec = keep => {
+          const c = find.cat(f.cat.value);
+          f.sec.innerHTML = c.sections.map(s => `<option value="${esc(s.id)}" ${s.id === keep ? 'selected' : ''}>${esc(s.name)}</option>`).join('') || '<option value="">(sin secciones: crea una primero)</option>';
+          fillGal();
+        };
+        const fillGal = () => {
+          const s = find.sec(f.sec.value)?.sec; const gs = onlyNew ? [] : (s?.galleries || []).filter(g => g.id !== exclude);
+          f.gal.innerHTML = gs.map(g => `<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('') + (allowNew && s ? '<option value="__new">＋ Nueva galería…</option>' : '');
+          f.gal.closest('label').hidden = onlyNew;
+          if (!gs.length && allowNew && s) f.gal.value = '__new';
+          $('[data-newname]', d).hidden = f.gal.value !== '__new';
+        };
+        f.cat.onchange = () => fillSec(); f.sec.onchange = fillGal;
+        f.gal.onchange = () => { $('[data-newname]', d).hidden = f.gal.value !== '__new'; if (f.gal.value === '__new') f.newname.focus(); };
+        fillSec(sectionId);
+      },
+      onSubmit: async f => {
+        if (!f.sec.value) throw new Error('Esta categoría no tiene secciones. Crea una sección primero.');
+        if (f.gal.value === '__new') {
+          const name = f.newname.value.trim(); if (!name) throw new Error('Escribe el nombre de la nueva galería.');
+          const r = await api('POST', 'admin/galleries', { section_id: f.sec.value, name });
+          await loadTree(); return find.gal(r.id).gal;
+        }
+        if (!f.gal.value) throw new Error('Elige una galería.');
+        return find.gal(f.gal.value).gal;
+      }
+    });
+  }
+  async function newGallery({ sectionId, catId }) {
+    const s = sectionId ? find.sec(sectionId) : null;
+    if (!s) {
+      const g = await chooseGallery({ title: 'Nueva galería', submit: 'Crear', catId, onlyNew: true, text: 'Elige dónde va la galería y escribe su nombre. Se crea oculta: publícala cuando esté lista.' });
+      if (g) { toast('Galería creada.', 'ok'); location.hash = '#/g/' + encodeURIComponent(g.id); }
+      return;
+    }
+    const name = await askText({ title: 'Nueva galería en ' + s.sec.name, label: 'Nombre de la galería', hint: 'Por ejemplo: Carlos y Fer. Se crea oculta: publícala cuando esté lista.', submit: 'Crear' });
+    if (!name) return;
+    const r = await api('POST', 'admin/galleries', { section_id: sectionId, name }); await loadTree();
+    toast('Galería creada.', 'ok'); location.hash = '#/g/' + encodeURIComponent(r.id);
+  }
+  async function editGallery() {
+    const g = gal; const here = find.gal(g.id);
+    const res = await openDialog({
+      title: 'Editar galería',
+      body: `<label class="field"><span class="field__label">Nombre</span><input name="name" value="${esc(g.name)}" maxlength="120"></label>
+        <label class="field"><span class="field__label">Descripción (opcional)</span><textarea name="desc" maxlength="4000">${esc(g.description || '')}</textarea></label>
+        <label class="field"><span class="field__label">Sección</span><select name="sec">${tree.categories.map(c => `<optgroup label="${esc(c.name)}">${c.sections.map(s => `<option value="${esc(s.id)}" ${s.id === g.section_id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</optgroup>`).join('')}</select>
+        <span class="field__hint">Si cambias el nombre o la sección, la carpeta en Google Drive se renombra o se mueve igual.</span></label>`,
+      onSubmit: async f => {
+        const name = f.name.value.trim(); if (!name) throw new Error('Escribe el nombre.');
+        return api('PUT', 'admin/galleries/' + g.id, { name, description: f.desc.value.trim(), section_id: f.sec.value });
+      }
+    });
+    if (!res) return;
+    driveNote(res, 'Galería actualizada.'); await loadTree(); if (here) viewGallery(g.id, renderSeq);
+  }
+  async function deleteGallery() {
+    const g = gal, n = photos.length;
+    const res = await openDialog({
+      title: 'Eliminar galería', submit: 'Eliminar galería', danger: true,
+      body: `<p>¿Qué hacemos con ${n ? `las ${plural(n, 'foto', 'fotos')} de` : ''} «${esc(g.name)}»?</p>
+        ${n ? `<label class="check"><input type="radio" name="mode" value="keep" checked> Conservarlas en la Biblioteca (no se borra nada de Drive)</label>
+        <label class="check"><input type="radio" name="mode" value="trash"> Mandarlas a la papelera de Google Drive (recuperables 30 días)</label>` : '<p class="muted">La galería está vacía.</p>'}`,
+      onSubmit: f => (n ? f.mode.value : 'keep')
+    });
+    if (!res) return;
+    if (res === 'trash' && n) {
+      const r = await api('POST', `admin/galleries/${g.id}/photos`, { action: 'delete', photo_ids: photos.map(p => p.id) });
+      if (r.failed?.length) { toast(`No se pudieron borrar ${r.failed.length} fotos de Drive; la galería se conserva.`, 'err'); return viewGallery(g.id, renderSeq); }
+    }
+    await api('DELETE', 'admin/galleries/' + g.id);
+    toast(res === 'trash' ? 'Galería eliminada y fotos enviadas a la papelera de Drive.' : 'Galería eliminada. Sus fotos están en la Biblioteca.', 'ok');
+    gal = null; await loadTree(); location.hash = '#/s/' + encodeURIComponent(g.section_id);
+  }
+  function driveNote(res, okMsg) { if (res && res.drive_synced === false) toast(res.drive_warning || 'No se pudo actualizar Google Drive.', 'err'); else toast(okMsg, 'ok'); }
+
+  /* ---------- fotos ---------- */
+  async function setVisible(ids, visible) {
+    for (const id of ids) { await api('PUT', 'admin/photos/' + id, { visible }); const p = photos.find(x => x.id === id); if (p) p.visible = visible ? 1 : 0; }
+    selected.clear(); drawGallery(); toast(visible ? 'Fotos visibles.' : 'Fotos ocultas en el sitio.', 'ok');
+  }
+  async function movePhotos(ids) {
+    const target = await chooseGallery({ title: `Mover ${plural(ids.length, 'foto', 'fotos')}`, submit: 'Mover', sectionId: gal.section_id, exclude: gal.id, text: 'Las fotos se quitan de esta galería y se agregan a la elegida. Los archivos se quedan en Google Drive.' });
+    if (!target) return;
+    await api('POST', `admin/galleries/${gal.id}/photos`, { action: 'remove', photo_ids: ids });
+    await api('POST', `admin/galleries/${target.id}/photos`, { action: 'add', photo_ids: ids });
+    selected.clear(); toast(`${plural(ids.length, 'foto movida', 'fotos movidas')} a «${target.name}».`, 'ok');
+    await loadTree(); viewGallery(gal.id, renderSeq);
+  }
+  async function deletePhotos(ids) {
+    if (!await askConfirm({ title: `Eliminar ${plural(ids.length, 'foto', 'fotos')}`, text: `Se quitarán de la galería y los archivos irán a la <strong>papelera de Google Drive</strong> (se pueden recuperar durante 30 días).`, submit: 'Eliminar' })) return;
+    const r = await api('POST', `admin/galleries/${gal.id}/photos`, { action: 'delete', photo_ids: ids });
+    selected.clear();
+    if (r.failed?.length) toast(`${r.deleted} eliminadas; ${r.failed.length} no se pudieron borrar de Drive.`, 'err');
+    else toast(`${plural(r.deleted, 'foto eliminada', 'fotos eliminadas')}.`, 'ok');
+    await loadTree(); viewGallery(gal.id, renderSeq);
+  }
+
+  /** Editor de una foto: nombre (también en Drive), texto alternativo, encuadre, punto de enfoque, zoom, visibilidad. */
+  async function editPhoto(id) {
+    let p = photos.find(x => x.id === id); if (!p) return;
+    const idx = photos.indexOf(p);
+    const base = (p.filename || '').replace(/\.[A-Za-z0-9]{2,5}$/, ''), ext = ((p.filename || '').match(/\.[A-Za-z0-9]{2,5}$/) || [''])[0];
+    const res = await openDialog({
+      title: 'Editar foto', wide: true, submit: 'Guardar',
+      extra: `<button class="btn btn--danger" type="button" data-x="delete">${icon.trash} Eliminar</button>
+        <button class="btn" type="button" data-x="replace">Reemplazar archivo</button>
+        ${gal.cover_photo_id === p.id ? '' : '<button class="btn" type="button" data-x="cover">Usar como portada</button>'}
+        <span style="flex:1"></span>`,
+      body: `<div class="ed">
+        <div><div class="ed__stage" id="ed-stage"><img src="${esc(p.src)}" alt="" referrerpolicy="no-referrer"><span class="ed__focal" id="ed-focal" style="left:${p.crop_x}%;top:${p.crop_y}%"></span></div>
+          <p class="field__hint" style="margin:8px 0 0">Toca o haz clic en la foto para elegir el punto que siempre debe verse al recortarla.</p>
+          <div class="ed__nav"><button class="btn btn--sm" type="button" data-x="prev" ${idx ? '' : 'disabled'}>${icon.left} Anterior</button><span class="small muted" style="align-self:center">${idx + 1} de ${photos.length}</span><button class="btn btn--sm" type="button" data-x="next" ${idx < photos.length - 1 ? '' : 'disabled'}>Siguiente ${icon.right}</button></div></div>
+        <div>
+          <label class="field"><span class="field__label">Nombre del archivo</span><span style="display:flex;align-items:center;gap:6px"><input name="filename" value="${esc(base)}" maxlength="170" autocomplete="off"><span class="muted small">${esc(ext)}</span></span><span class="field__hint">También se cambia en Google Drive.</span></label>
+          <label class="field"><span class="field__label">Descripción para buscadores y accesibilidad</span><textarea name="alt" maxlength="300" rows="3" placeholder="Ej. Novios abrazados al atardecer en la playa">${esc(p.alt)}</textarea></label>
+          <label class="field"><span class="field__label">Encuadre preferido</span><select name="frame">
+            ${[['auto', 'Automático (según la foto)'], ['portrait', 'Vertical'], ['landscape', 'Horizontal'], ['square', 'Cuadrado']].map(([v, l]) => `<option value="${v}" ${p.frame_mode === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+          <label class="field"><span class="field__label">Acercamiento: <output id="ed-zoom-v">${Number(p.zoom).toFixed(2)}×</output></span><input type="range" name="zoom" min="1" max="3" step="0.05" value="${p.zoom}"></label>
+          <p class="field__label" style="margin:0 0 6px">Así se recorta</p><div class="ed__preview" aria-hidden="true">${[['Vertical', 64, 86], ['Horizontal', 110, 73], ['Cuadrado', 76, 76]].map(([l, w, h]) => `<div><div class="ed__pv" style="width:${w}px;height:${h}px"><img src="${esc(p.thumb)}" alt="" referrerpolicy="no-referrer"></div><small>${l}</small></div>`).join('')}</div>
+          <label class="check"><input type="checkbox" name="visible" ${p.visible ? 'checked' : ''}> Mostrar esta foto en el sitio</label>
+          <input type="hidden" name="cx" value="${p.crop_x}"><input type="hidden" name="cy" value="${p.crop_y}">
+        </div></div>`,
+      onOpen: (d, finish) => {
+        const f = $('form', d), stage = $('#ed-stage', d), focal = $('#ed-focal', d);
+        const preview = () => {
+          const z = Number(f.zoom.value); $('#ed-zoom-v', d).textContent = z.toFixed(2) + '×';
+          $$('.ed__pv img', d).forEach(img => { img.style.objectPosition = `${f.cx.value}% ${f.cy.value}%`; img.style.transformOrigin = `${f.cx.value}% ${f.cy.value}%`; img.style.transform = `scale(${z})`; });
+        };
+        stage.addEventListener('click', e => {
+          const img = $('img', stage).getBoundingClientRect();
+          const x = Math.min(100, Math.max(0, ((e.clientX - img.left) / img.width) * 100)), y = Math.min(100, Math.max(0, ((e.clientY - img.top) / img.height) * 100));
+          f.cx.value = Math.round(x); f.cy.value = Math.round(y);
+          const sr = stage.getBoundingClientRect();
+          focal.style.left = ((img.left - sr.left) + img.width * x / 100) / sr.width * 100 + '%';
+          focal.style.top = ((img.top - sr.top) + img.height * y / 100) / sr.height * 100 + '%';
+          preview();
+        });
+        $('img', stage).addEventListener('load', () => {
+          const img = $('img', stage).getBoundingClientRect(), sr = stage.getBoundingClientRect();
+          focal.style.left = ((img.left - sr.left) + img.width * p.crop_x / 100) / sr.width * 100 + '%';
+          focal.style.top = ((img.top - sr.top) + img.height * p.crop_y / 100) / sr.height * 100 + '%';
+        });
+        f.zoom.addEventListener('input', preview); preview();
+        $$('[data-x]', d).forEach(btn => btn.addEventListener('click', () => finish({ extra: btn.dataset.x })));
+      },
+      onSubmit: async f => {
+        const name = f.filename.value.trim(); if (!name) throw new Error('Escribe el nombre del archivo.');
+        const r = await api('PUT', 'admin/photos/' + p.id, { filename: name + ext, alt_text: f.alt.value.trim(), frame_mode: f.frame.value, zoom: Number(f.zoom.value), crop_x: Number(f.cx.value), crop_y: Number(f.cy.value), visible: f.visible.checked });
+        return { saved: r };
+      }
+    });
+    if (!res) return;
+    if (res.saved) {
+      Object.assign(p, res.saved.photo); drawPhotos();
+      toast(res.saved.drive_synced ? 'Foto guardada (nombre actualizado también en Drive).' : 'Foto guardada.', 'ok'); return;
+    }
+    const x = res.extra;
+    if (x === 'prev' || x === 'next') return editPhoto(photos[idx + (x === 'prev' ? -1 : 1)].id);
+    if (x === 'cover') { await api('PUT', 'admin/galleries/' + gal.id, { cover_photo_id: p.id }).catch(fail); gal.cover_photo_id = p.id; drawPhotos(); refreshCover(); return toast('Portada actualizada.', 'ok'); }
+    if (x === 'delete') { selected.clear(); return deletePhotos([p.id]).catch(fail); }
+    if (x === 'replace') return pickFiles(files => enqueue(gal, files.slice(0, 1), { replacePhotoId: p.id }), false);
+  }
+
+  /* ---------------------------------------------------------------- biblioteca */
+  let lib = { items: [], total: 0, category: '', q: '' }; const libSel = new Set();
+  async function viewLibrary(seq) {
+    lib.items = []; libSel.clear();
+    main.innerHTML = `${crumbs([{ label: 'Inicio', href: '#/' }])}
+      <div class="vhead"><div class="vhead__title"><h1>Biblioteca</h1><p class="vhead__sub">Fotos de tu Drive que todavía no están en ninguna galería. Selecciónalas para agregarlas a una.</p></div></div>
+      <div class="lib-filters"><select class="input" id="lib-cat" aria-label="Categoría"><option value="">Todas las categorías</option>${tree.categories.map(c => `<option value="${esc(c.id)}" ${lib.category === c.id ? 'selected' : ''}>${esc(c.name)} (${c.library_count || 0})</option>`).join('')}</select>
+        <input class="input" id="lib-q" type="search" placeholder="Buscar por nombre de archivo" value="${esc(lib.q)}" aria-label="Buscar"></div>
+      <div id="libsel"></div><ul class="pgrid is-selecting" id="libgrid"></ul><div id="libmore" style="margin-top:16px;text-align:center"></div>`;
+    $('#lib-cat').onchange = e => { lib.category = e.target.value; viewLibrary(renderSeq); };
+    let t; $('#lib-q').oninput = e => { clearTimeout(t); t = setTimeout(() => { lib.q = e.target.value.trim(); libraryLoad(true); }, 350); };
+    await libraryLoad(true, seq);
+  }
+  async function libraryLoad(reset, seq = renderSeq) {
+    if (reset) { lib.items = []; libSel.clear(); }
+    const qs = new URLSearchParams({ limit: '60', offset: String(lib.items.length) });
+    if (lib.category) qs.set('category', lib.category); if (lib.q) qs.set('q', lib.q);
+    const d = await api('GET', 'admin/library?' + qs);
+    if (seq !== renderSeq) return;
+    lib.items.push(...d.items); lib.total = d.total; drawLibrary();
+  }
+  const libraryMore = () => libraryLoad(false);
+  function drawLibrary() {
+    const grid = $('#libgrid'); if (!grid) return;
+    grid.innerHTML = lib.items.map(p => `<li class="ptile${libSel.has(p.id) ? ' is-selected' : ''}" data-id="${esc(p.id)}"><button class="ptile__img" type="button" data-act="lib-open" aria-pressed="${libSel.has(p.id)}" aria-label="Seleccionar ${esc(p.filename)}"><img src="${esc(p.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer"></button><span class="ptile__name">${esc(p.filename)}</span></li>`).join('')
+      || '<li class="empty" style="grid-column:1/-1">No hay fotos sueltas en la biblioteca.</li>';
+    $('#libmore').innerHTML = lib.items.length < lib.total ? `<button class="btn" data-act="lib-more">Cargar más (${lib.total - lib.items.length} restantes)</button>` : (lib.total ? `<span class="small muted">${plural(lib.total, 'foto', 'fotos')}</span>` : '');
+    $('#libsel').innerHTML = libSel.size ? `<div class="selbar"><strong>${plural(libSel.size, 'foto seleccionada', 'fotos seleccionadas')}</strong><button class="btn btn--sm" data-act="lib-add">Agregar a una galería</button><button class="btn btn--sm" data-act="lib-clear">Cancelar</button></div>` : '';
+  }
+  async function libraryAdd() {
+    const ids = [...libSel];
+    const target = await chooseGallery({ title: `Agregar ${plural(ids.length, 'foto', 'fotos')} a una galería`, submit: 'Agregar', catId: lib.category || undefined });
+    if (!target) return;
+    await api('POST', `admin/galleries/${target.id}/photos`, { action: 'add', photo_ids: ids });
+    toast(`${plural(ids.length, 'foto agregada', 'fotos agregadas')} a «${target.name}».`, 'ok');
+    await loadTree(); libraryLoad(true);
+  }
+
+  /* ================================================================ subir fotos */
+  const picker = $('#file-pick');
+  function pickFiles(cb, multiple = true) {
+    picker.multiple = multiple; picker.value = '';
+    picker.onchange = () => { const files = [...picker.files]; picker.value = ''; if (files.length) cb(files); };
+    picker.click();
+  }
+  const extOf = n => (String(n).match(/\.([A-Za-z0-9]+)$/) || [])[1]?.toLowerCase() || '';
+  const mimeOf = f => (/^image\//.test(f.type) && MIME[extOf(f.name)] ? (f.type === 'image/jpg' ? 'image/jpeg' : f.type) : MIME[extOf(f.name)] || f.type || '');
+  const isPhoto = f => !!MIME[extOf(f.name)] || /^image\/(jpeg|png|webp|heic|heif|tiff|gif)$/.test(f.type);
+
+  const queue = []; let active = 0, qMin = false, qSeq = 0;
+  const uploadsBusy = () => queue.some(it => ['waiting', 'preparing', 'ready', 'uploading', 'saving'].includes(it.status));
+  addEventListener('beforeunload', e => { if (uploadsBusy()) { e.preventDefault(); e.returnValue = ''; } });
+
+  /** Encola archivos para una galería. Valida en el navegador antes de pedir nada al servidor. */
+  function enqueue(g, files, opts = {}) {
+    const photosOnly = files.filter(isPhoto), skipped = files.length - photosOnly.length;
+    if (skipped) toast(`Se omitieron ${plural(skipped, 'archivo que no es foto', 'archivos que no son fotos')}.`, 'err');
+    if (!photosOnly.length) return;
+    const items = photosOnly.map(file => ({ key: ++qSeq, file, galleryId: g.id, galleryName: g.name, status: 'waiting', progress: 0, replace: opts.replacePhotoId || null, error: '',
+      thumbUrl: /^image\/(jpeg|png|webp|gif)$/.test(file.type) && file.size < 40e6 ? URL.createObjectURL(file) : '' }));
+    for (const it of items) if (it.file.size > MAX_BYTES) { it.status = 'error'; it.error = 'Supera 200 MB'; } else if (!it.file.size) { it.status = 'error'; it.error = 'Archivo vacío'; }
+    let prev = Promise.resolve();
+    for (const it of items) { it.after = prev; it.finished = new Promise(r => { it.finish = r; }); prev = it.finished; if (it.status === 'error') it.finish(); }
+    queue.push(...items); qMin = false; drawQueue();
+    prepare(items.filter(it => it.status === 'waiting'));
+  }
+  /** Pide a Cloudflare las sesiones de subida (crea las carpetas en Drive) en lotes de 50. */
+  async function prepare(items) {
+    const byGallery = new Map();
+    for (const it of items) { if (!byGallery.has(it.galleryId)) byGallery.set(it.galleryId, []); byGallery.get(it.galleryId).push(it); }
+    for (const [gid, list] of byGallery) {
+      for (let i = 0; i < list.length; i += BATCH) {
+        const chunk = list.slice(i, i + BATCH).filter(it => it.status === 'waiting');
+        if (!chunk.length) continue;
+        chunk.forEach(it => { it.status = 'preparing'; }); drawQueue();
+        try {
+          const r = await api('POST', `admin/galleries/${encodeURIComponent(gid)}/uploads`, { files: chunk.map(it => ({ name: it.file.name, size: it.file.size, mime_type: mimeOf(it.file) })), ...(chunk[0].replace ? { replace_photo_id: chunk[0].replace } : {}) });
+          chunk.forEach((it, k) => { if (it.status === 'preparing') { it.url = r.uploads[k].upload_url; it.status = 'ready'; } });
+        } catch (e) { chunk.forEach(it => { if (it.status === 'preparing') { it.status = 'error'; it.error = e.message; it.finish?.(); } }); }
+        drawQueue(); pump();
+      }
+    }
+  }
+  function pump() {
+    while (active < PARALLEL) {
+      const it = queue.find(x => x.status === 'ready'); if (!it) break;
+      active++; send(it).finally(() => { if (it.status !== 'done') it.finish?.(); active--; pump(); drawQueue(); if (!uploadsBusy()) allDone(); });
+    }
+  }
+  function send(it) {
+    return new Promise(resolve => {
+      const x = new XMLHttpRequest(); it.xhr = x; it.status = 'uploading'; it.progress = 0; drawQueue();
+      x.open('PUT', it.url);
+      x.setRequestHeader('content-type', mimeOf(it.file) || 'application/octet-stream');
+      x.upload.onprogress = e => { if (e.lengthComputable) { it.progress = e.loaded / e.total; drawQueue(); } };
+      x.onerror = () => { it.status = 'error'; it.error = 'Se interrumpió la conexión con Google Drive'; resolve(); };
+      x.onabort = () => { it.status = 'canceled'; resolve(); };
+      x.onload = async () => {
+        let file = {}; try { file = JSON.parse(x.responseText || '{}'); } catch {}
+        if (x.status < 200 || x.status >= 300 || !file.id) { it.status = 'error'; it.error = `Google Drive rechazó la foto (${x.status})`; return resolve(); }
+        it.status = 'saving'; it.progress = 1; drawQueue();
+        await Promise.race([it.after, new Promise(r => setTimeout(r, 120000))]);   // respeta el orden elegido
+        try {
+          const dim = await imageSize(it.file);
+          const r = await api('POST', `admin/galleries/${encodeURIComponent(it.galleryId)}/uploads/complete`, { file_id: file.id, ...dim, ...(it.replace ? { replace_photo_id: it.replace } : {}) });
+          it.status = 'done'; it.photo = r.photo; it.finish?.(); uploaded(it);
+        } catch (e) { it.status = 'error'; it.error = e.message; it.fileId = file.id; }
+        resolve();
+      };
+      x.send(it.file);
+    });
+  }
+  async function imageSize(file) {
+    try { const b = await createImageBitmap(file); const d = { width: b.width, height: b.height }; b.close?.(); return d; } catch { return {}; }
+  }
+  function uploaded(it) {
+    const tg = find.gal(it.galleryId)?.gal; if (tg && !it.replace) tg.photo_count = (tg.photo_count || 0) + 1;
+    if (gal && gal.id === it.galleryId && route().type === 'gal') {
+      if (it.replace) { const i = photos.findIndex(p => p.id === it.photo.id); if (i >= 0) photos[i] = it.photo; }
+      else if (!photos.some(p => p.id === it.photo.id)) photos.push(it.photo);
+      scheduleDraw();
+    }
+  }
+  let drawTimer = 0;
+  function scheduleDraw() { clearTimeout(drawTimer); drawTimer = setTimeout(() => { if (route().type === 'gal' && $('#pgrid')) { if (photos.length && !$('[data-act=select-all]', main)) drawGallery(); else drawPhotos(); } renderSide(); }, 250); }
+  async function allDone() {
+    const fresh = queue.filter(it => !it.reported && ['done', 'error'].includes(it.status)); fresh.forEach(it => { it.reported = true; });
+    const done = fresh.filter(it => it.status === 'done').length, errs = fresh.filter(it => it.status === 'error').length;
+    if (done) toast(errs ? `${plural(done, 'foto subida', 'fotos subidas')}; ${errs} con error.` : `${plural(done, 'foto subida', 'fotos subidas')} a Google Drive.`, errs ? 'err' : 'ok');
+    await loadTree().catch(() => {});
+    if (gal && route().type === 'gal') viewGallery(gal.id, renderSeq).catch(() => {});
+  }
+  function stopAllUploads() { queue.forEach(it => { if (it.xhr && it.status === 'uploading') it.xhr.abort(); if (['waiting', 'ready', 'preparing'].includes(it.status)) it.status = 'canceled'; }); }
+
+  let qFrame = 0;
+  function drawQueue() {
+    if (qFrame) return;
+    qFrame = requestAnimationFrame(() => {
+      qFrame = 0;
+      const el = $('#queue');
+      if (!queue.length) { el.hidden = true; return; }
+      const done = queue.filter(it => it.status === 'done').length, err = queue.filter(it => it.status === 'error').length;
+      const busy = uploadsBusy(), total = queue.filter(it => it.status !== 'canceled').length;
+      const prog = queue.filter(it => it.status !== 'canceled' && it.status !== 'error').reduce((s, it) => s + (it.status === 'done' ? 1 : it.progress * .97), 0) / Math.max(1, total - err);
+      const names = [...new Set(queue.map(it => it.galleryName))].join(', ');
+      el.hidden = false; el.classList.toggle('is-min', qMin);
+      el.innerHTML = `<div class="queue__head"><div class="queue__title">${busy ? `Subiendo ${done} de ${total - err}` : `Listo: ${plural(done, 'foto subida', 'fotos subidas')}`}${err ? ` · ${err} con error` : ''}<span>${esc(names)} · Google Drive</span></div>
+          ${err ? '<button class="btn btn--sm" data-q="retry-all">Reintentar</button>' : ''}
+          <button class="icon-btn" data-q="min" aria-label="${qMin ? 'Mostrar' : 'Minimizar'} lista">${icon.min}</button>
+          ${busy ? '' : `<button class="icon-btn" data-q="close" aria-label="Cerrar">${icon.close}</button>`}</div>
+        <div class="queue__bar"><i style="width:${Math.round(prog * 100)}%"></i></div>
+        <ul class="queue__list">${queue.slice().reverse().map(it => {
+          const st = { waiting: 'En espera', preparing: 'Preparando carpeta en Drive…', ready: 'En espera', uploading: `Subiendo ${Math.round(it.progress * 100)}%`, saving: 'Guardando en la galería…', done: it.replace ? 'Reemplazada' : 'Subida', error: it.error || 'Error', canceled: 'Cancelada' }[it.status];
+          return `<li class="qi"><span class="qi__thumb" ${it.thumbUrl ? `style="background-image:url('${it.thumbUrl}')"` : ''}></span>
+            <div style="min-width:0"><div class="qi__name">${esc(it.file.name)}</div><div class="qi__status ${it.status === 'error' ? 'is-err' : it.status === 'done' ? 'is-ok' : ''}">${esc(st)}</div>
+            ${['uploading', 'saving'].includes(it.status) ? `<div class="qi__prog"><i style="width:${Math.round(it.progress * 100)}%"></i></div>` : ''}</div>
+            ${['waiting', 'ready', 'uploading', 'preparing'].includes(it.status) ? `<button class="icon-btn" data-q="cancel" data-k="${it.key}" aria-label="Cancelar ${esc(it.file.name)}">${icon.close}</button>` : it.status === 'error' && it.file.size <= MAX_BYTES && it.file.size ? `<button class="btn btn--sm" data-q="retry" data-k="${it.key}">Reintentar</button>` : '<span></span>'}</li>`;
+        }).join('')}</ul>`;
+    });
+  }
+  $('#queue').addEventListener('click', e => {
+    const b = e.target.closest('[data-q]'); if (!b) return;
+    const it = queue.find(x => x.key === Number(b.dataset.k));
+    if (b.dataset.q === 'min') { qMin = !qMin; drawQueue(); }
+    if (b.dataset.q === 'close') { queue.forEach(x => x.thumbUrl && URL.revokeObjectURL(x.thumbUrl)); queue.length = 0; drawQueue(); }
+    if (b.dataset.q === 'cancel' && it) { if (it.xhr && it.status === 'uploading') it.xhr.abort(); else { it.status = 'canceled'; it.finish?.(); } drawQueue(); }
+    const retry = list => { list.forEach(x => { x.status = 'waiting'; x.error = ''; x.url = null; x.progress = 0; x.after = Promise.resolve(); x.finished = new Promise(r => { x.finish = r; }); }); drawQueue(); prepare(list); };
+    if (b.dataset.q === 'retry' && it) retry([it]);
+    if (b.dataset.q === 'retry-all') retry(queue.filter(x => x.status === 'error' && x.file.size && x.file.size <= MAX_BYTES));
+  });
+
+  /* ---------- arrastrar desde el escritorio o una carpeta ---------- */
+  const hasFiles = e => [...(e.dataTransfer?.types || [])].includes('Files');
+  let dragDepth = 0, overEl = null;
+  const setOver = el => { if (overEl === el) return; overEl?.classList.remove('is-over'); overEl = el; el?.classList.add('is-over'); };
+  const dropHint = el => {
+    const t = el?.dataset.drop || '';
+    if (t.startsWith('gal:')) return 'Se subirán a «' + (find.gal(t.slice(4))?.gal.name || 'esta galería') + '»';
+    if (t.startsWith('sec:')) return 'Elegirás o crearás una galería en «' + (find.sec(t.slice(4))?.sec.name || 'esta sección') + '»';
+    if (t.startsWith('cat:')) return 'Elegirás o crearás una galería en «' + (find.cat(t.slice(4))?.name || 'esta categoría') + '»';
+    return gal && route().type === 'gal' ? 'Se subirán a «' + gal.name + '»' : 'sobre una galería, sección o categoría';
+  };
+  document.addEventListener('dragenter', e => { if (!hasFiles(e) || !token) return; dragDepth++; document.body.classList.add('is-dragging'); if (innerWidth < 1024 && !document.body.classList.contains('nav-open') && route().type !== 'gal') openNav(); });
+  document.addEventListener('dragleave', e => { if (!hasFiles(e)) return; if (--dragDepth <= 0) { dragDepth = 0; document.body.classList.remove('is-dragging'); setOver(null); } });
+  document.addEventListener('dragover', e => {
+    if (!hasFiles(e) || !token) return;
+    e.preventDefault(); e.dataTransfer.dropEffect = 'copy';
+    const t = e.target.closest?.('[data-drop]'); setOver(t); $('#dropveil-hint').textContent = dropHint(t);
+  });
+  document.addEventListener('drop', async e => {
+    if (!hasFiles(e) || !token) return;
+    e.preventDefault();
+    const target = e.target.closest?.('[data-drop]')?.dataset.drop || '';
+    dragDepth = 0; document.body.classList.remove('is-dragging'); setOver(null);
+    const files = await filesFromDrop(e.dataTransfer);
+    if (!files.length) return toast('No se encontraron archivos.', 'err');
+    try {
+      if (target.startsWith('gal:')) return enqueue(find.gal(target.slice(4)).gal, files);
+      if (!target && gal && route().type === 'gal') return enqueue(gal, files);
+      const opts = target.startsWith('sec:') ? { sectionId: target.slice(4) } : target.startsWith('cat:') ? { catId: target.slice(4) } : {};
+      const n = files.filter(isPhoto).length;
+      const g = await chooseGallery({ ...opts, title: `¿A qué galería van ${plural(n, 'esta foto', 'estas fotos')}?`, submit: 'Subir fotos' });
+      if (g) { enqueue(g, files); if (route().type !== 'gal' || route().id !== g.id) location.hash = '#/g/' + encodeURIComponent(g.id); }
+    } catch (err) { fail(err); }
+  });
+  /** Lee los archivos soltados, incluidas carpetas completas (y sus subcarpetas). */
+  async function filesFromDrop(dt) {
+    const plain = [...(dt.files || [])];
+    const entries = [...(dt.items || [])].filter(i => i.kind === 'file').map(i => i.webkitGetAsEntry?.()).filter(Boolean);
+    if (!entries.some(en => en.isDirectory)) return plain;
+    const out = [];
+    const walk = async en => {
+      if (en.isFile) { out.push(await new Promise((res, rej) => en.file(res, rej)).catch(() => null)); return; }
+      if (en.isDirectory) {
+        const reader = en.createReader();
+        for (;;) { const batch = await new Promise(res => reader.readEntries(res, () => res([]))); if (!batch.length) break; for (const c of batch) await walk(c); }
+      }
+    };
+    for (const en of entries) await walk(en);
+    return out.filter(Boolean).sort((a, b) => a.name.localeCompare(b.name, 'es', { numeric: true }));
+  }
+
+  /* ================================================================ arranque */
+  async function startApp() {
+    loginEl.hidden = true; appEl.hidden = false; document.title = 'Panel · Jorge Arreola Fotografía';
+    try { await loadTree(); } catch (e) { if (e.status !== 401) { main.innerHTML = `<div class="notice notice--err">${esc(e.message)}</div>`; } return; }
+    render();
+  }
+  function init() {
+    const logoW = S.logos?.w ? '../' + S.logos.w : '../assets/img/logo-blanco.png', logoN = S.logos?.n ? '../' + S.logos.n : '../assets/img/logo-cafe.png';
+    $('#login-logo').src = logoW; $('#top-logo').src = logoN;
+    if (token && tokenExp > Date.now() + 60000) startApp(); else { clearToken(); showLogin(); }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();

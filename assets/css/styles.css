@@ -267,3 +267,11 @@ html{overflow-x:clip}
 @media (min-width:768px) and (max-width:1024px){.intro__scroll-label{font-size:10px}}
 @media (min-width:768px) and (max-width:1024px){.access{flex-direction:column;align-items:stretch;max-width:300px}}
 .intro__scroll-label{font-size:10px}
+
+/* Acceso discreto al panel del fotógrafo (ícono de obturador junto al menú) */
+.hdr__end{display:flex;align-items:center;justify-self:end;gap:2px;min-width:0}
+.hdr__end .menubtn{justify-self:auto}
+.shutter-link{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;color:#8a8580;transition:color .3s,transform .6s cubic-bezier(.2,.7,.2,1)}
+.shutter-link:hover,.shutter-link:focus-visible{color:var(--accent-dark);transform:rotate(60deg)}
+@media (pointer:coarse){.shutter-link{width:44px;height:44px}}
+@media (max-width:360px){.shutter-link{width:40px}}

@@ -91,10 +91,8 @@
         const media = scrollMedia.get(section);
         if (!media) return;
         const rect = section.getBoundingClientRect();
-        // Compensa el movimiento del panel: la imagen queda fija en pantalla,
-        // mientras el borde del section la recorta conforme avanza el scroll.
-        const shift = reduce ? 0 : -rect.top;
-        media.style.setProperty('--scroll-bg-shift', `${shift.toFixed(2)}px`);
+        // La imagen queda fija mediante CSS (position:fixed + clip-path);
+        // aquí solo se calcula el progreso del panel.
         const progress = Math.max(0, Math.min(1, (vh - rect.top) / (vh + rect.height)));
         section.style.setProperty('--scroll-progress', progress.toFixed(3));
       });

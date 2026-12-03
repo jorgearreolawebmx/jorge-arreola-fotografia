@@ -24,6 +24,7 @@
     eyeOff: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 4l16 16M9.9 5.8A9.7 9.7 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a16 16 0 0 1-3 3.7M6.3 7.6C3.9 9.4 2.5 12 2.5 12S6 18.5 12 18.5c1.6 0 3-.4 4.2-1" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
     close: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
     upload: '<svg class="dropzone__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M7.5 8.5L12 4l4.5 4.5M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    layout: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>',
     plus: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
     min: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>'
   };
@@ -149,10 +150,10 @@
       <div class="side__label"><span>Portafolio</span></div>
       <ul class="tree">${tree.categories.map(c => `
         <li><div class="t-row${active('cat', c.id)}" data-drop="cat:${esc(c.id)}">${toggle('c:' + c.id, c.name)}
-          <a href="#/c/${encodeURIComponent(c.id)}"><span class="t-name">${esc(c.name)}</span>${c.visible ? '' : '<span class="t-hidden">oculta</span>'}</a></div>
+          <a href="#/c/${encodeURIComponent(c.id)}"><span class="t-name">${esc(c.name)}</span></a></div>
           ${openNodes.has('c:' + c.id) ? `<ul>${c.sections.map(s => `
             <li><div class="t-row${active('sec', s.id)}" data-drop="sec:${esc(s.id)}">${toggle('s:' + s.id, s.name)}
-              <a href="#/s/${encodeURIComponent(s.id)}"><span class="t-name">${esc(s.name)}</span>${s.visible ? '' : '<span class="t-hidden">oculta</span>'}</a></div>
+              <a href="#/s/${encodeURIComponent(s.id)}"><span class="t-name">${esc(s.name)}</span></a></div>
               ${openNodes.has('s:' + s.id) ? `<ul>${s.galleries.map(g => `
                 <li><div class="t-row t-gal${active('gal', g.id)}" data-drop="gal:${esc(g.id)}"><a href="#/g/${encodeURIComponent(g.id)}" title="${esc(g.name)}"><span class="dot${g.visible ? ' dot--on' : ''}" title="${g.visible ? 'Publicada' : 'Oculta'}"></span><span class="t-name">${esc(g.name)}</span></a><span class="count">${g.photo_count || ''}</span></div></li>`).join('') || '<li class="t-empty">Sin galerías</li>'}</ul>` : ''}
             </li>`).join('') || '<li class="t-empty">Sin secciones</li>'}</ul>` : ''}
@@ -250,7 +251,7 @@
       <div class="stats">
         <div class="stat"><b>${tree.categories.length}</b><span>Categorías</span></div>
         <div class="stat"><b>${gals.length}</b><span>Galerías</span></div>
-        <div class="stat"><b>${gals.filter(g => g.visible).length}</b><span>Publicadas</span></div>
+        <div class="stat"><b>${tree.categories.reduce((n, c) => n + c.sections.length, 0)}</b><span>Secciones</span></div>
         <div class="stat"><b>${photos}</b><span>Fotos en galerías</span></div>
       </div>
       <div class="card"><div class="card__row"><h2 style="margin:0">Galerías recientes</h2></div>
@@ -270,7 +271,7 @@
     return `<article class="gcard" data-drop="gal:${esc(g.id)}" data-id="${esc(g.id)}">
       <a class="gcard__img" href="#/g/${encodeURIComponent(g.id)}" aria-label="Abrir ${esc(g.name)}">${g.cover ? `<img src="${esc(g.cover)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '<span class="gcard__ph">Sin fotos todavía<br>Arrastra fotos aquí</span>'}</a>
       <div class="gcard__body"><a class="gcard__name" href="#/g/${encodeURIComponent(g.id)}">${esc(g.name)}</a>
-        <div class="gcard__meta"><span>${f && f.cat ? esc(f.cat.name + ' · ' + f.sec.name) : plural(g.photo_count || 0, 'foto', 'fotos')}</span>${g.visible ? '<span class="badge badge--ok">Publicada</span>' : '<span class="badge">Oculta</span>'}</div>
+        <div class="gcard__meta"><span>${f && f.cat ? esc(f.cat.name + ' · ' + f.sec.name) : plural(g.photo_count || 0, 'foto', 'fotos')}</span>${g.visible ? '<span class="badge badge--ok">En el sitio</span>' : '<span class="badge">No se muestra</span>'}</div>
         ${withPath ? '' : `<div class="gcard__meta"><span>Orden</span><span class="gcard__tools">
           <button class="icon-btn" data-act="gal-up" data-id="${esc(g.id)}" aria-label="Mover antes">${icon.left}</button>
           <button class="icon-btn" data-act="gal-down" data-id="${esc(g.id)}" aria-label="Mover después">${icon.right}</button></span></div>`}
@@ -282,17 +283,16 @@
     const c = find.cat(id);
     if (!c) { main.innerHTML = '<div class="notice notice--err">Esta categoría ya no existe.</div>'; return; }
     main.innerHTML = `${crumbs([{ label: 'Inicio', href: '#/' }, { label: 'Categoría' }])}
-      <div class="vhead"><div class="vhead__title"><h1>${esc(c.name)}</h1>${visBadge(c.visible)}
+      <div class="vhead"><div class="vhead__title"><h1>${esc(c.name)}</h1>
         <p class="vhead__sub">${plural(c.sections.length, 'sección', 'secciones')} · ${plural(c.sections.reduce((n, s) => n + s.galleries.length, 0), 'galería', 'galerías')}</p></div>
         <div class="actions">
           <button class="btn btn--accent" data-act="new-section">${icon.plus} Nueva sección</button>
           <button class="btn" data-act="rename-cat">${icon.edit} Renombrar</button>
-          <button class="btn" data-act="toggle-cat">${c.visible ? icon.eyeOff + ' Ocultar' : icon.eye + ' Mostrar'}</button>
           <button class="btn btn--danger" data-act="delete-cat">${icon.trash} Eliminar</button>
         </div></div>
       ${c.sections.length ? `<ul class="rows">${c.sections.map((s, i) => `
         <li class="rowi" data-drop="sec:${esc(s.id)}">
-          <a class="rowi__main" href="#/s/${encodeURIComponent(s.id)}"><strong>${esc(s.name)}</strong><span>${plural(s.galleries.length, 'galería', 'galerías')}${s.visible ? '' : ' · oculta'}</span></a>
+          <a class="rowi__main" href="#/s/${encodeURIComponent(s.id)}"><strong>${esc(s.name)}</strong><span>${plural(s.galleries.length, 'galería', 'galerías')}</span></a>
           <span class="rowi__tools">
             <button class="icon-btn" data-act="sec-up" data-id="${esc(s.id)}" ${i ? '' : 'disabled'} aria-label="Subir ${esc(s.name)}">${icon.up}</button>
             <button class="icon-btn" data-act="sec-down" data-id="${esc(s.id)}" ${i < c.sections.length - 1 ? '' : 'disabled'} aria-label="Bajar ${esc(s.name)}">${icon.down}</button>
@@ -306,12 +306,11 @@
     if (!f) { main.innerHTML = '<div class="notice notice--err">Esta sección ya no existe.</div>'; return; }
     const { cat: c, sec: s } = f;
     main.innerHTML = `${crumbs([{ label: 'Inicio', href: '#/' }, { label: c.name, href: '#/c/' + encodeURIComponent(c.id) }])}
-      <div class="vhead"><div class="vhead__title"><h1>${esc(s.name)}</h1>${visBadge(s.visible)}
+      <div class="vhead"><div class="vhead__title"><h1>${esc(s.name)}</h1>
         ${s.description ? `<p class="vhead__sub">${esc(s.description)}</p>` : ''}</div>
         <div class="actions">
           <button class="btn btn--accent" data-act="new-gallery-here">${icon.plus} Nueva galería</button>
           <button class="btn" data-act="edit-sec">${icon.edit} Editar</button>
-          <button class="btn" data-act="toggle-sec">${s.visible ? icon.eyeOff + ' Ocultar' : icon.eye + ' Mostrar'}</button>
           <button class="btn btn--danger" data-act="delete-sec">${icon.trash} Eliminar</button>
         </div></div>
       <div data-drop="sec:${esc(s.id)}" style="border-radius:var(--radius)">
@@ -334,12 +333,12 @@
     const g = gal;
     main.innerHTML = `${crumbs([{ label: 'Inicio', href: '#/' }, { label: g.category?.name || '', href: '#/c/' + encodeURIComponent(g.category?.id || '') }, { label: g.section?.name || '', href: '#/s/' + encodeURIComponent(g.section_id) }])}
       <div class="vhead"><div class="vhead__title"><h1>${esc(g.name)}</h1>
-          ${g.visible ? '<span class="badge badge--ok">Publicada</span>' : '<span class="badge">Oculta</span>'}
-          ${g.visible && g.has_unpublished_layout ? '<span class="badge badge--warn">Cambios sin publicar</span>' : ''}
+          ${g.visible ? '<span class="badge badge--ok">Se ve en el sitio</span>' : '<span class="badge">No se muestra</span>'}
           ${g.description ? `<p class="vhead__sub">${esc(g.description)}</p>` : ''}</div>
         <div class="actions">
-          ${g.visible ? `<button class="btn" data-act="unpublish">${icon.eyeOff} Ocultar del sitio</button>${g.has_unpublished_layout ? `<button class="btn btn--accent" data-act="publish">Publicar cambios</button>` : ''}`
-                      : `<button class="btn btn--accent" data-act="publish">${icon.eye} Publicar</button>`}
+          ${g.visible ? '' : `<button class="btn btn--accent" data-act="publish">${icon.eye} Mostrar en el sitio</button>`}
+          <button class="btn btn--accent" data-act="design">${icon.layout} Diseño y animación</button>
+          ${g.visible ? `<a class="btn" href="../galeria/index.html?id=${encodeURIComponent(g.id)}" target="_blank" rel="noopener">${icon.eye} Ver en el sitio</a>` : ''}
           <button class="btn" data-act="edit-gal">${icon.edit} Editar</button>
           ${g.drive_folder_url ? `<a class="btn" href="${esc(g.drive_folder_url)}" target="_blank" rel="noopener">Carpeta en Drive</a>` : ''}
           <button class="btn btn--danger" data-act="delete-gal">${icon.trash} Eliminar</button>
@@ -372,7 +371,6 @@
     const one = selected.size === 1 ? photos.find(p => p.id === [...selected][0]) : null;
     $('#selbar').innerHTML = selected.size ? `<div class="selbar"><strong>${plural(selected.size, 'foto seleccionada', 'fotos seleccionadas')}</strong>
       ${one ? `<button class="btn btn--sm" data-act="sel-cover">Usar como portada</button>` : ''}
-      <button class="btn btn--sm" data-act="sel-hide">Ocultar</button><button class="btn btn--sm" data-act="sel-show">Mostrar</button>
       <button class="btn btn--sm" data-act="sel-move">Mover a otra galería</button>
       <button class="btn btn--sm btn--danger" data-act="sel-delete">Eliminar</button>
       <button class="btn btn--sm" data-act="sel-clear">Cancelar</button></div>` : '';
@@ -427,20 +425,18 @@
         /* categoría */
         case 'new-section': return newSection(r.id);
         case 'rename-cat': return renameCategory(r.id);
-        case 'toggle-cat': { const c = find.cat(r.id); await api('PUT', 'admin/categories/' + encodeURIComponent(c.id), { visible: !c.visible }); toast(c.visible ? 'Categoría oculta en el sitio.' : 'Categoría visible en el sitio.', 'ok'); await loadTree(); return render(); }
         case 'delete-cat': return deleteCategory(r.id);
         case 'sec-up': case 'sec-down': return moveSection(b.dataset.id, act === 'sec-up' ? -1 : 1);
         case 'rename-sec': return editSection(b.dataset.id);
         /* sección */
         case 'new-gallery-here': return newGallery({ sectionId: r.id });
         case 'edit-sec': return editSection(r.id);
-        case 'toggle-sec': { const s = find.sec(r.id).sec; await api('PUT', 'admin/sections/' + s.id, { visible: !s.visible }); toast(s.visible ? 'Sección oculta en el sitio.' : 'Sección visible en el sitio.', 'ok'); await loadTree(); return render(); }
         case 'delete-sec': return deleteSection(r.id);
         case 'gal-up': case 'gal-down': return moveGallery(b.dataset.id, act === 'gal-up' ? -1 : 1);
         /* galería */
         case 'pick': return pickFiles(files => enqueue(gal, files));
-        case 'publish': await api('POST', `admin/galleries/${gal.id}/publish`); toast('Galería publicada.', 'ok'); await loadTree(); return viewGallery(gal.id, renderSeq);
-        case 'unpublish': await api('POST', `admin/galleries/${gal.id}/unpublish`); toast('La galería ya no se muestra en el sitio.', 'ok'); await loadTree(); return viewGallery(gal.id, renderSeq);
+        case 'publish': await api('POST', `admin/galleries/${gal.id}/publish`); toast('La galería ya se ve en el sitio.', 'ok'); await loadTree(); return viewGallery(gal.id, renderSeq);
+        case 'design': return designEditor();
         case 'edit-gal': return editGallery();
         case 'delete-gal': return deleteGallery();
         case 'sort': sorting = !sorting; selected.clear(); return drawGallery();
@@ -460,7 +456,6 @@
         }
         case 'sel-clear': selected.clear(); return drawGallery();
         case 'sel-cover': await api('PUT', 'admin/galleries/' + gal.id, { cover_photo_id: [...selected][0] }); gal.cover_photo_id = [...selected][0]; selected.clear(); toast('Portada actualizada.', 'ok'); drawGallery(); return refreshCover();
-        case 'sel-hide': case 'sel-show': return setVisible([...selected], act === 'sel-show');
         case 'sel-move': return movePhotos([...selected]);
         case 'sel-delete': return deletePhotos([...selected]);
         /* biblioteca */
@@ -662,7 +657,7 @@
             ${[['auto', 'Automático (según la foto)'], ['portrait', 'Vertical'], ['landscape', 'Horizontal'], ['square', 'Cuadrado']].map(([v, l]) => `<option value="${v}" ${p.frame_mode === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
           <label class="field"><span class="field__label">Acercamiento: <output id="ed-zoom-v">${Number(p.zoom).toFixed(2)}×</output></span><input type="range" name="zoom" min="1" max="3" step="0.05" value="${p.zoom}"></label>
           <p class="field__label" style="margin:0 0 6px">Así se recorta</p><div class="ed__preview" aria-hidden="true">${[['Vertical', 64, 86], ['Horizontal', 110, 73], ['Cuadrado', 76, 76]].map(([l, w, h]) => `<div><div class="ed__pv" style="width:${w}px;height:${h}px"><img src="${esc(p.thumb)}" alt="" referrerpolicy="no-referrer"></div><small>${l}</small></div>`).join('')}</div>
-          <label class="check"><input type="checkbox" name="visible" ${p.visible ? 'checked' : ''}> Mostrar esta foto en el sitio</label>
+
           <input type="hidden" name="cx" value="${p.crop_x}"><input type="hidden" name="cy" value="${p.crop_y}">
         </div></div>`,
       onOpen: (d, finish) => {
@@ -690,7 +685,7 @@
       },
       onSubmit: async f => {
         const name = f.filename.value.trim(); if (!name) throw new Error('Escribe el nombre del archivo.');
-        const r = await api('PUT', 'admin/photos/' + p.id, { filename: name + ext, alt_text: f.alt.value.trim(), frame_mode: f.frame.value, zoom: Number(f.zoom.value), crop_x: Number(f.cx.value), crop_y: Number(f.cy.value), visible: f.visible.checked });
+        const r = await api('PUT', 'admin/photos/' + p.id, { filename: name + ext, alt_text: f.alt.value.trim(), frame_mode: f.frame.value, zoom: Number(f.zoom.value), crop_x: Number(f.cx.value), crop_y: Number(f.cy.value), visible: true });
         return { saved: r };
       }
     });
@@ -928,11 +923,117 @@
     return out.filter(Boolean).sort((a, b) => a.name.localeCompare(b.name, 'es', { numeric: true }));
   }
 
+  /** Las fotos que ya se veían en el sitio (config.js) se registran como galería «Portafolio» de su categoría. */
+  async function importSitePhotos() {
+    const CAT = { portrait: 'portraits' };
+    const list = Object.entries(S.galleries || {}).flatMap(([key, items]) => (items || []).map(i => ({ category: CAT[key] || key, src: i.src, alt: i.alt || '', w: i.w, h: i.h })));
+    try {
+      const r = await api('POST', 'admin/import-site-photos', { photos: list });
+      if (r.imported) { toast(`Listo: las ${r.imported} fotos que ya estaban en tu sitio ahora están en el panel (galería «Portafolio» de cada categoría).`, 'ok'); await loadTree(); render(); }
+    } catch (e) { if (e.status !== 401) toast('No se pudieron traer las fotos actuales del sitio: ' + e.message, 'err'); }
+  }
+
+  /* ================================================================ diseño de la galería */
+  const STYLE_INFO = {
+    grid: ['Cuadrícula', 'Fotos del mismo tamaño en filas'], masonry: ['Mosaico', 'Columnas que respetan cada foto'],
+    editorial: ['Editorial', 'Una grande y luego en pares'], single: ['Una por pantalla', 'Cada foto ocupa la pantalla'],
+    vertical: ['Vertical', 'Una debajo de otra'], carousel: ['Carrusel', 'Se desliza de lado'],
+    magazine: ['Revista', 'Tamaños combinados'], free: ['Libre', 'Acomódalas arrastrando']
+  };
+  const OPT = {
+    aspect: { original: 'Original de cada foto', '1:1': 'Cuadrada 1:1', '4:5': 'Vertical 4:5', '2:3': 'Vertical 2:3', '3:2': 'Horizontal 3:2', '16:9': 'Panorámica 16:9' },
+    anim: { none: 'Sin animación', fade: 'Aparecer suave', zoom: 'Acercamiento', 'slide-up': 'Subir', 'slide-left': 'Entrar de lado', stagger: 'Una tras otra', reveal: 'Cortina' },
+    ease: { smooth: 'Suave', ease: 'Natural', 'ease-out': 'Frenado', 'ease-in-out': 'Entrada y salida' },
+    hover: { none: 'Nada', zoom: 'Acercar', lift: 'Elevar', brighten: 'Iluminar', grayscale: 'Blanco y negro → color' },
+    mobile: { same: 'Igual que en computadora', single: 'Una por fila', grid: 'Cuadrícula', carousel: 'Carrusel' },
+    title: { top: 'Arriba', hidden: 'Sin título' }
+  };
+  async function designEditor() {
+    if (!window.JAGallery) { toast('No se pudo cargar la vista previa. Recarga la página.', 'err'); return; }
+    const g = gal, presets = tree.layout_options?.presets || {};
+    let L = JSON.parse(JSON.stringify(g.layout_draft || {})), view = 'd', ctl = null, timer = 0;
+    const range = (k, label, min, max, step = 1, unit = '') => `<label class="dz-f"><span>${label} <output data-o="${k}"></output>${unit}</span><input type="range" data-k="${k}" min="${min}" max="${max}" step="${step}"></label>`;
+    const select = (k, label, opts) => `<label class="dz-f"><span>${label}</span><select data-k="${k}">${Object.entries(opts).map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></label>`;
+    const colorIn = (k, label) => `<label class="dz-f dz-f--color"><span>${label}</span><input type="color" data-k="${k}"></label>`;
+    const body = `<div class="dz">
+      <div class="dz__ctl">
+        <fieldset class="dz-g"><legend>Estilo</legend><div class="dz-styles">${Object.entries(STYLE_INFO).map(([k, [t, d]]) => `<button type="button" class="dz-style" data-style="${k}"><i class="dz-ico dz-ico--${k}"><b></b><b></b><b></b><b></b><b></b></i><strong>${t}</strong><small>${d}</small></button>`).join('')}</div></fieldset>
+        <fieldset class="dz-g"><legend>Tamaño y espacio</legend>
+          ${range('columns', 'Columnas', 1, 6)}${range('columns_tablet', 'Columnas en tableta', 1, 4)}${range('gap', 'Espacio entre fotos', 0, 120, 1, ' px')}
+          ${select('aspect', 'Forma de las fotos', OPT.aspect)}${range('image_scale', 'Tamaño de cada foto', 40, 100, 1, ' %')}
+          ${range('max_width', 'Ancho máximo (0 = toda la pantalla)', 0, 2400, 50, ' px')}${range('padding_x', 'Margen a los lados', 0, 240, 1, ' px')}${range('padding_y', 'Margen arriba y abajo', 0, 240, 1, ' px')}</fieldset>
+        <fieldset class="dz-g"><legend>Colores y bordes</legend>
+          ${colorIn('background', 'Fondo')}${colorIn('text_color', 'Texto')}${range('border_width', 'Grosor del borde', 0, 24, 1, ' px')}${colorIn('border_color', 'Color del borde')}${range('border_radius', 'Esquinas redondeadas', 0, 48, 1, ' px')}
+          ${select('title_position', 'Título de la galería', OPT.title)}</fieldset>
+        <fieldset class="dz-g"><legend>Animación</legend>
+          ${select('animation.type', 'Entrada de las fotos', OPT.anim)}${range('animation.duration', 'Duración', 150, 3000, 50, ' ms')}${range('animation.intensity', 'Intensidad', 0, 100, 1, ' %')}
+          ${range('animation.stagger', 'Pausa entre fotos', 0, 600, 10, ' ms')}${select('animation.easing', 'Movimiento', OPT.ease)}${select('hover', 'Al pasar el cursor', OPT.hover)}</fieldset>
+        <fieldset class="dz-g"><legend>En celular</legend>
+          ${select('mobile.style', 'Estilo en celular', OPT.mobile)}${range('mobile.columns', 'Columnas', 1, 3)}${range('mobile.gap', 'Espacio entre fotos', 0, 60, 1, ' px')}${range('mobile.padding_x', 'Margen a los lados', 0, 60, 1, ' px')}</fieldset>
+      </div>
+      <div class="dz__prev">
+        <div class="dz-bar"><div class="seg" role="group" aria-label="Ver como">
+          <button type="button" data-view="d" class="is-on">Computadora</button><button type="button" data-view="t">Tableta</button><button type="button" data-view="m">Celular</button></div>
+          <button type="button" class="btn btn--sm" data-replay>Repetir animación</button></div>
+        <p class="dz-hint" data-free-hint hidden>Estilo libre: arrastra cada foto para moverla y usa el punto dorado de la esquina para cambiar su tamaño.</p>
+        <div class="dz-stage"><div class="dz-canvas"><div class="dz-gal"></div></div></div>
+      </div></div>`;
+    const get = k => k.split('.').reduce((o, x) => o?.[x], L);
+    const setv = (k, v) => { const ks = k.split('.'); const last = ks.pop(); const o = ks.reduce((a, x) => (a[x] = a[x] || {}), L); o[last] = v; };
+    const res = await openDialog({
+      title: `Diseño · ${g.name}`, submit: 'Guardar y mostrar en el sitio', wide: true,
+      body,
+      onOpen: d => {
+        d.classList.add('dlg--design');
+        const stage = $('.dz-stage', d), canvas = $('.dz-canvas', d), host = $('.dz-gal', d);
+        const sync = () => {
+          $$('[data-k]', d).forEach(inp => { const v = get(inp.dataset.k); if (v !== undefined) inp.value = v; });
+          $$('output[data-o]', d).forEach(o => { o.textContent = get(o.dataset.o); });
+          $$('.dz-style', d).forEach(b => b.classList.toggle('is-on', b.dataset.style === L.style));
+          $('[data-free-hint]', d).hidden = L.style !== 'free' || view === 'm';
+        };
+        const VW = { d: 1280, t: 800, m: 390 };
+        const fit = () => {
+          const w = VW[view], k = Math.min(1, (stage.clientWidth - 2) / w);
+          canvas.style.width = w + 'px'; canvas.style.transform = `scale(${k})`; canvas.style.marginLeft = Math.max(0, (stage.clientWidth - w * k) / 2) + 'px';
+          stage.style.setProperty('--dz-h', Math.ceil(host.offsetHeight * k) + 'px');
+        };
+        const draw = () => {
+          ctl?.destroy();
+          ctl = window.JAGallery.render(host, { gallery: g, photos: photos.filter(p => p.visible), layout: L, edit: { onFreeChange: items => { L.free_items = items; } } });
+          requestAnimationFrame(fit);
+        };
+        const later = () => { clearTimeout(timer); timer = setTimeout(draw, 140); };
+        new ResizeObserver(fit).observe(host);
+        addEventListener('resize', fit);
+        d.addEventListener('input', e => {
+          const k = e.target.dataset.k; if (!k) return;
+          setv(k, e.target.type === 'range' ? Number(e.target.value) : e.target.value);
+          sync(); later();
+        });
+        d.addEventListener('click', e => {
+          const st = e.target.closest('[data-style]');
+          if (st) { L = { ...L, ...(presets[st.dataset.style] || {}), style: st.dataset.style }; sync(); draw(); }
+          const v = e.target.closest('[data-view]');
+          if (v) { view = v.dataset.view; $$('[data-view]', d).forEach(b => b.classList.toggle('is-on', b === v)); sync(); draw(); }
+          if (e.target.closest('[data-replay]')) draw();
+        });
+        sync(); draw();
+      },
+      onSubmit: async () => api('PUT', 'admin/galleries/' + g.id, { layout_draft: L })
+    });
+    ctl?.destroy(); ctl = null;
+    if (!res) return;
+    toast('Diseño guardado: así se ve ya en el sitio.', 'ok');
+    await loadTree(); viewGallery(g.id, renderSeq);
+  }
+
   /* ================================================================ arranque */
   async function startApp() {
     loginEl.hidden = true; appEl.hidden = false; document.title = 'Panel · Jorge Arreola Fotografía';
     try { await loadTree(); } catch (e) { if (e.status !== 401) { main.innerHTML = `<div class="notice notice--err">${esc(e.message)}</div>`; } return; }
     render();
+    if (!tree.site_photos_imported) importSitePhotos();
   }
   function init() {
     const logoW = S.logos?.w ? '../' + S.logos.w : '../assets/img/logo-blanco.png', logoN = S.logos?.n ? '../' + S.logos.n : '../assets/img/logo-cafe.png';

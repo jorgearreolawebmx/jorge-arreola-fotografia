@@ -116,9 +116,30 @@
     (mediaLayer || vp).append(f);
   }
 
-  /* ---------- Galería con lightbox (páginas internas, APROXIMACIÓN) ---------- */
-  const gal = $('[data-gallery]');
-  if (gal) {
+  /* ---------- Galerías: lo que el fotógrafo sube en el panel se ve aquí automáticamente ---------- */
+  const API = (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? (localStorage.getItem('ja_api') || 'http://localhost:8795/api/v2') : S.adminApi || '').replace(/\/+$/, '');
+  const PAGE_CAT = { wedding: 'wedding', fifteen: 'fifteen', portrait: 'portraits', lenceria: 'lingerie', lingerie: 'lingerie', maternidad: 'maternity', maternity: 'maternity',
+    babies: 'babies', publicidad: 'advertising', advertising: 'advertising', gastronomia: 'gastronomy', gastronomy: 'gastronomy', corporativo: 'corporate', corporate: 'corporate',
+    'dia-de-muertos': 'muertos', muertos: 'muertos' };
+  const catPage = id => p((({ fifteen: 'fifteen', wedding: 'wedding', portraits: 'portrait' })[id] || id) + '/index.html');
+  let galleryLib = null;
+  const loadGalleryLib = () => galleryLib || (galleryLib = new Promise((ok, fail) => {
+    if (window.JAGallery) return ok();
+    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = p('assets/css/galeria.css'); document.head.append(css);
+    const js = document.createElement('script'); js.src = p('assets/js/galeria.js'); js.onload = () => ok(); js.onerror = fail; document.head.append(js);
+  }));
+  const getJson = async (path, ms = 9000) => {
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms);
+    try {
+      const r = await fetch(API + '/' + path, { signal: ctl.signal, headers: { accept: 'application/json' } });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw Object.assign(new Error(d.error || 'Error ' + r.status), { status: r.status });
+      return d;
+    } finally { clearTimeout(t); }
+  };
+  const galleryUrl = g => p('galeria/index.html') + '?id=' + encodeURIComponent(g.id);
+
+  function staticGallery(gal) {
     const items = (S.galleries[gal.dataset.gallery] || []).map(i => ({ ...i, src: p(i.src) }));
     gal.innerHTML = items.map((i, n) => `<figure class="reveal"><button type="button" data-i="${n}" aria-label="Ampliar: ${esc(i.alt)}"><img src="${esc(i.src)}" alt="${esc(i.alt)}"${i.w ? ` width="${i.w}" height="${i.h}"` : ''} loading="lazy"></button></figure>`).join('');
     const lb = document.createElement('div');
@@ -133,6 +154,50 @@
     $('.lb__x', lb).onclick = close; $('.lb__p', lb).onclick = () => show(cur - 1); $('.lb__n', lb).onclick = () => show(cur + 1);
     lb.addEventListener('click', e => { if (e.target === lb) close(); });
     document.addEventListener('keydown', e => { if (lb.hidden) return; if (e.key === 'Escape') close(); if (e.key === 'ArrowLeft') show(cur - 1); if (e.key === 'ArrowRight') show(cur + 1); });
+  }
+
+  async function panelGalleries(gal, catId) {
+    const [site] = await Promise.all([getJson('public/site'), loadGalleryLib()]);
+    if (!site.site_photos_imported) return staticGallery(gal);          // el panel aún no recibe las fotos de siempre
+    const cat = (site.categories || []).find(c => c.id === catId);
+    const sections = (cat?.sections || []).map(s => ({ ...s, galleries: s.galleries.filter(g => g.photo_count > 0) })).filter(s => s.galleries.length);
+    const isPortfolio = (s, g) => s.slug === 'portafolio' && g.slug === 'portafolio';
+    const portfolio = sections.flatMap(s => s.galleries.filter(g => isPortfolio(s, g)))[0];
+    gal.className = ''; gal.dataset.gallery = ''; gal.innerHTML = '';
+    if (portfolio) {
+      const d = await getJson('public/gallery?id=' + encodeURIComponent(portfolio.id));
+      window.JAGallery.render(gal, { gallery: { ...d.gallery, name: '', description: '' }, photos: d.photos, layout: d.gallery.layout });
+    }
+    const rest = sections.map(s => ({ ...s, galleries: s.galleries.filter(g => !isPortfolio(s, g)) })).filter(s => s.galleries.length);
+    if (!rest.length) return;
+    const box = document.createElement('div');
+    box.className = 'jg-sections';
+    box.innerHTML = rest.map(s => `<section class="jg-sec"><h2 class="jg-sec__title">${esc(s.name)}</h2>${s.description ? `<p class="jg-sec__desc">${esc(s.description)}</p>` : ''}
+      <div class="jg-cards">${s.galleries.map(g => `<a class="jg-card" href="${galleryUrl(g)}"><span class="jg-card__img">${g.cover ? `<img src="${esc(g.cover)}" alt="${esc(g.name)}" loading="lazy">` : ''}</span>
+        <span class="jg-card__name">${esc(g.name)}</span><span class="jg-card__n">${g.photo_count} ${g.photo_count === 1 ? 'fotografía' : 'fotografías'}</span></a>`).join('')}</div></section>`).join('');
+    gal.after(box);
+  }
+
+  const gal = $('[data-gallery]');
+  if (gal) {
+    if (API && PAGE_CAT[page]) panelGalleries(gal, PAGE_CAT[page]).catch(() => { if (gal.dataset.gallery) staticGallery(gal); });
+    else staticGallery(gal);
+  }
+
+  /* ---------- Página de una galería: galeria/index.html?id=… ---------- */
+  const jgPage = $('[data-jg-page]');
+  if (jgPage) {
+    const q = new URLSearchParams(location.search);
+    const path = q.get('id') ? 'public/gallery?id=' + encodeURIComponent(q.get('id'))
+      : `public/gallery?category=${encodeURIComponent(q.get('c') || '')}&section=${encodeURIComponent(q.get('s') || '')}&gallery=${encodeURIComponent(q.get('g') || '')}`;
+    Promise.all([getJson(path), loadGalleryLib()]).then(([d]) => {
+      const g = d.gallery;
+      document.title = S.brand + ' · ' + g.name;
+      $('[data-jg-crumb]').innerHTML = `<a href="${catPage(g.category.id)}">${esc(g.category.name)}</a> · ${esc(g.section.name)}`;
+      window.JAGallery.render($('[data-jg-gallery]'), { gallery: g, photos: d.photos, layout: g.layout });
+    }).catch(e => {
+      $('[data-jg-gallery]').innerHTML = `<p class="jg-msg">${e.status === 404 ? 'Esta galería no existe o fue eliminada.' : 'No se pudo cargar la galería. Revisa tu conexión e inténtalo de nuevo.'}</p>`;
+    });
   }
 
   /* ---------- Contacto: validación y envío real por WhatsApp o correo (APROXIMACIÓN) ---------- */

@@ -1,0 +1,8 @@
+name = "jorge-arreola-fotografia"
+compatibility_date = "2026-11-02"
+pages_build_output_dir = "."
+
+[[d1_databases]]
+binding = "DB"
+database_name = "jorge-arreola-catalogo"
+database_id = "REEMPLAZAR_ID_D1"

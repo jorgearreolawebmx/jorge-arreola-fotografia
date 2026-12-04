@@ -133,8 +133,8 @@
   let galleryLib = null;
   const loadGalleryLib = () => galleryLib || (galleryLib = new Promise((ok, fail) => {
     if (window.JAGallery) return ok();
-    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = p('assets/css/galeria.css?v=8'); document.head.append(css);
-    const js = document.createElement('script'); js.src = p('assets/js/galeria.js?v=8'); js.onload = () => ok(); js.onerror = fail; document.head.append(js);
+    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = p('assets/css/galeria.css?v=9'); document.head.append(css);
+    const js = document.createElement('script'); js.src = p('assets/js/galeria.js?v=9'); js.onload = () => ok(); js.onerror = fail; document.head.append(js);
   }));
   const getJson = async (path, ms = 9000) => {
     const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms);
@@ -168,12 +168,13 @@
   });
 
   /* ---------- Invitaciones digitales: solo en Inicio (el sitio de Invita Xalapa no se modifica) ---------- */
-  /* Tres teléfonos derechos con las invitaciones reales dentro (iframe). La del centro se carga primero
-     y las de los lados después, para no descargar las tres páginas a la vez. */
+  /* Tres teléfonos derechos. Cada uno muestra al instante una captura ligera de su invitación;
+     solo el del centro carga la invitación real encima (cuando termina de cargar aparece sin saltos)
+     y al cambiar de teléfono la anterior se descarga, para que la página nunca se ponga lenta. */
   const INVITES = [
-    { url: 'https://jorgearreolawebmx.github.io/abril-ricardo-nuestra-boda-invitacion-/', kind: 'Boda', name: 'Abril & Ricardo' },
-    { url: 'https://jorgearreolawebmx.github.io/Invitaci-n-Nicole-Mis-VX-A-os/', kind: 'XV años', name: 'Nicole' },
-    { url: 'https://jorgearreolawebmx.github.io/Allison-xv-a-os-invitaci-n-/', kind: 'XV años', name: 'Allison' }
+    { url: 'https://jorgearreolawebmx.github.io/abril-ricardo-nuestra-boda-invitacion-/', kind: 'Boda', name: 'Abril & Ricardo', shot: 'abril-ricardo' },
+    { url: 'https://jorgearreolawebmx.github.io/Invitaci-n-Nicole-Mis-VX-A-os/', kind: 'XV años', name: 'Nicole', shot: 'nicole' },
+    { url: 'https://jorgearreolawebmx.github.io/Allison-xv-a-os-invitaci-n-/', kind: 'XV años', name: 'Allison', shot: 'allison' }
   ];
   const IX_W = 390; /* ancho de pantalla de celular con el que se dibuja cada invitación */
   const ico = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
@@ -201,7 +202,7 @@
       <div class="ix reveal" role="region" aria-roledescription="carrusel" aria-label="Invitaciones de ejemplo">
         <div class="ix__stage">${INVITES.map((v, i) => `
           <div class="ix__phone" data-i="${i}">
-            <div class="ix__screen"><span class="ix__load">Cargando invitación…</span>
+            <div class="ix__screen"><img class="ix__poster" src="${p('assets/img/invitaciones/' + v.shot + '.webp')}" alt="Vista de la invitación ${esc(v.kind)} ${esc(v.name)}" width="520" height="1125" decoding="async">
               <iframe title="Invitación de ${esc(v.kind)}: ${esc(v.name)}" data-src="${v.url}" tabindex="-1" scrolling="no" referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
             <button class="ix__hit" type="button" data-pick="${i}"></button>
           </div>`).join('')}</div>
@@ -222,11 +223,22 @@
     const fit = () => { const sc = $('.ix__screen', box); if (sc.clientWidth) stage.style.setProperty('--ix-k', (sc.clientWidth / IX_W).toFixed(4)); };
     if ('ResizeObserver' in window) new ResizeObserver(fit).observe($('.ix__screen', box)); else addEventListener('resize', fit);
     fit();
+    /* Solo una invitación viva a la vez (la del centro); las demás se quedan con su captura. */
+    const lite = navigator.connection?.saveData || matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let liveT = 0;
+    const unload = i => {
+      const f = $('iframe', phones[i]); phones[i].classList.remove('is-loaded');
+      if (f.getAttribute('src')) setTimeout(() => { if (i !== cur) { f.removeAttribute('src'); f.src = 'about:blank'; f.removeAttribute('src'); } }, 650);
+    };
     const load = i => {
       const f = $('iframe', phones[i]);
-      if (!f.getAttribute('src')) { f.addEventListener('load', () => phones[i].classList.add('is-loaded'), { once: true }); f.src = f.dataset.src; }
+      if (lite || f.dataset.live === '1' && f.getAttribute('src')) return f;
+      f.dataset.live = '1';
+      f.onload = () => { if (f.getAttribute('src') && i === cur) setTimeout(() => phones[i].classList.add('is-loaded'), 350); };
+      f.src = f.dataset.src;
       return f;
     };
+    const goLive = () => { clearTimeout(liveT); liveT = setTimeout(() => { phones.forEach((ph, j) => { if (j !== cur) { $('iframe', ph).dataset.live = ''; unload(j); } }); load(cur); }, 700); };
     function show(i) {
       cur = (i + n) % n;
       phones.forEach((ph, j) => {
@@ -237,18 +249,17 @@
       });
       dots.forEach((b, j) => b.setAttribute('aria-current', j === cur ? 'true' : 'false'));
       cap.innerHTML = `<b>${esc(INVITES[cur].kind)}</b> · ${esc(INVITES[cur].name)}`;
-      if (started) load(cur);
+      if (started) goLive();
     }
     function start() {
       if (started) return; started = true;
-      const first = load(cur);
-      const rest = () => phones.forEach((ph, j) => { if (j !== cur) setTimeout(() => load(j), 900 * (1 + Math.abs(Number(ph.dataset.slot)))); });
-      let done = false; const once = () => { if (!done) { done = true; rest(); } };
-      first.addEventListener('load', once, { once: true }); setTimeout(once, 6000);
+      /* espera a que la página termine de cargar y esté tranquila antes de abrir la invitación real */
+      const go = () => ('requestIdleCallback' in window ? requestIdleCallback(goLive, { timeout: 2500 }) : setTimeout(goLive, 800));
+      document.readyState === 'complete' ? go() : addEventListener('load', go, { once: true });
     }
     show(0);
     if ('IntersectionObserver' in window) {
-      const io3 = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { start(); io3.disconnect(); } }, { rootMargin: '400px 0px' });
+      const io3 = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { start(); io3.disconnect(); } }, { rootMargin: '150px 0px' });
       io3.observe(box);
     } else start();
 

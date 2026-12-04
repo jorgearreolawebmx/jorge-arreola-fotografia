@@ -70,7 +70,7 @@
       let done = false;
       const finish = v => { if (done) return; done = true; if (dlg.open) dlg.close(); resolve(v); };
       $$('[data-close]', dlg).forEach(b => b.addEventListener('click', () => finish(null)));
-      dlg.onclose = () => finish(null);
+      dlg.onclose = () => { if (!dlg.open) finish(null); }; /* un cierre atrasado del diálogo anterior no cierra este */
       dlg.oncancel = () => finish(null);
       form.addEventListener('submit', async ev => {
         ev.preventDefault();
@@ -246,7 +246,7 @@
     const recent = [...gals].sort((a, b) => (b.updated_at || 0) - (a.updated_at || 0)).slice(0, 8);
     main.innerHTML = `
       <div class="vhead"><div class="vhead__title"><h1>Hola, Jorge</h1><p class="vhead__sub">Organiza tu portafolio: arrastra fotos desde tu computadora a cualquier galería del menú.</p></div>
-        <div class="actions"><button class="btn btn--accent" data-act="new-gallery">${icon.plus} Nueva galería</button></div></div>
+        <div class="actions"><button class="btn btn--accent" data-act="new-gallery">${icon.plus} Nueva galería</button><button class="btn" type="button" data-act="lib-pick">${LIB} Agregar desde la biblioteca</button></div></div>
       ${mustChange ? `<div class="notice notice--warn"><span>Sigues usando la contraseña inicial. Te recomendamos cambiarla.</span><button class="btn btn--sm" data-act="password">Cambiar contraseña</button></div>` : ''}
       <div id="drive-status" class="notice notice--warn"><span>Revisando la conexión con Google Drive…</span></div>
       <section class="covercard" data-cover-card="inicio">${coverThumb('inicio')}
@@ -293,6 +293,7 @@
         <p class="vhead__sub">${plural(c.sections.length, 'sección', 'secciones')} · ${plural(c.sections.reduce((n, s) => n + s.galleries.length, 0), 'galería', 'galerías')}</p></div>
         <div class="actions">
           <button class="btn btn--accent" data-act="new-section">${icon.plus} Nueva sección</button>
+          <button class="btn" type="button" data-act="lib-pick">${LIB} Agregar desde la biblioteca</button>
           <button class="btn" data-act="rename-cat">${icon.edit} Renombrar</button>
           <button class="btn btn--danger" data-act="delete-cat">${icon.trash} Eliminar</button>
         </div></div>
@@ -323,6 +324,7 @@
         <h2>Portafolio de ${esc(c.name)}</h2>
         <p>${n ? `${plural(n, 'foto', 'fotos')} en la página de ${esc(c.name)}. Ábrelo para subir, quitar, reemplazar u ordenar.` : `Todavía no tiene fotos: mientras esté vacío, la página muestra un aviso elegante. Sube aquí las fotos de ${esc(c.name)}.`} También puedes arrastrar fotos sobre este recuadro.</p>
         <div class="actions"><button class="btn btn--accent" type="button" data-act="open-portfolio">${g ? 'Abrir portafolio' : icon.plus + ' Crear portafolio y subir fotos'}</button>
+          <button class="btn" type="button" data-act="lib-pick" data-portfolio="${esc(c.id)}">${LIB} Agregar desde la biblioteca</button>
           <a class="btn" href="${publicCatUrl(c.id)}" target="_blank" rel="noopener">${icon.eye} Ver página</a></div></div></section>`;
   }
 
@@ -336,11 +338,12 @@
         ${s.description ? `<p class="vhead__sub">${esc(s.description)}</p>` : ''}</div>
         <div class="actions">
           <button class="btn btn--accent" data-act="new-gallery-here">${icon.plus} Nueva galería</button>
+          <button class="btn" type="button" data-act="lib-pick">${LIB} Agregar desde la biblioteca</button>
           <button class="btn" data-act="edit-sec">${icon.edit} Editar</button>
           <button class="btn btn--danger" data-act="delete-sec">${icon.trash} Eliminar</button>
         </div></div>
       <div data-drop="sec:${esc(s.id)}" style="border-radius:var(--radius)">
-      ${s.galleries.length ? `${s.galleries.length > 1 ? '<p class="hint">Arrastra las galerías para cambiar el orden (en celular, mantén presionada una galería).</p>' : ''}<div class="gcards" data-sort="gal:${esc(s.id)}">${s.galleries.map(g => galleryCard(g)).join('')}</div>` : '<div class="empty">Sin galerías. Crea una o arrastra fotos aquí para crearla al momento.</div>'}</div>`;
+      ${s.galleries.length ? `${s.galleries.length > 1 ? '<p class="hint">Arrastra las galerías para cambiar el orden (en celular, mantén presionada una galería).</p>' : ''}<div class="gcards" data-sort="gal:${esc(s.id)}">${s.galleries.map(g => galleryCard(g)).join('')}</div>` : `<div class="empty">Sin galerías. Crea una, arrastra fotos aquí para crearla al momento o <button class="linkbtn" type="button" data-act="lib-pick">agrega fotos desde la biblioteca</button>.</div>`}</div>`;
   }
 
   /* ---------------------------------------------------------------- galería */
@@ -371,7 +374,7 @@
         </div></div>
       <div class="dropzone" data-drop="gal:${esc(g.id)}">${icon.upload}
         <div class="dropzone__text"><strong>Arrastra aquí fotos o una carpeta completa</strong><span>JPG, PNG, WEBP, HEIC, TIFF · hasta 200 MB por foto · se guardan en Google Drive</span></div>
-        <button class="btn btn--primary" data-act="pick">Elegir fotos</button></div>
+        <div class="dropzone__btns"><button class="btn btn--primary" data-act="pick">Elegir fotos</button><button class="btn" type="button" data-act="lib-pick">${LIB} Agregar desde la biblioteca</button></div></div>
       <div class="gtool"><span class="gtool__count" id="pcount"></span>
         <div class="actions">${photos.length ? `<button class="btn btn--sm" data-act="select-all">${selected.size === photos.length ? 'Quitar selección' : 'Seleccionar todas'}</button>` : ''}</div></div>
       <div id="selbar"></div>
@@ -452,6 +455,8 @@
         case 'sel-move': return movePhotos([...selected]);
         case 'sel-delete': return deletePhotos([...selected]);
         /* biblioteca */
+        case 'lib-pick': return addFromLibrary(b.dataset.portfolio ? { portfolioCat: b.dataset.portfolio }
+          : r.type === 'gal' ? { galleryId: r.id } : r.type === 'sec' ? { sectionId: r.id } : r.type === 'cat' ? { catId: r.id } : {});
         case 'lib-more': return libraryMore();
         case 'lib-add': return libraryAdd();
         case 'lib-clear': libSel.clear(); return drawLibrary();
@@ -720,6 +725,77 @@
     await loadTree(); libraryLoad(true);
   }
 
+  /* ---------- agregar desde la biblioteca (desde cualquier lugar del panel) ---------- */
+  const LIB = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 5h11v11H4zM8 19h12V8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="m5.5 14 3-3.2 2.5 2.4 1.6-1.4 1.9 2.2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>';
+  /** Diálogo con las fotos sueltas de la biblioteca: filtro por categoría, búsqueda, «cargar más» y selección. Devuelve las fotos elegidas. */
+  function pickFromLibrary({ title = 'Agregar desde la biblioteca', submit = 'Agregar fotos', catId = '', multiple = true, text = '' } = {}) {
+    const st = { items: [], total: 0, cat: catId, q: '', sel: new Map(), seq: 0 };
+    let d = null;
+    const draw = () => {
+      if (!d) return;
+      $('[data-lp-grid]', d).innerHTML = st.items.map(p => `<li><button type="button" class="lp__ph${st.sel.has(p.id) ? ' is-on' : ''}" data-lp="${esc(p.id)}" aria-pressed="${st.sel.has(p.id)}" title="${esc(p.filename)}"><img src="${esc(p.thumb)}" alt="${esc(p.filename || 'Foto')}" loading="lazy" referrerpolicy="no-referrer"><span class="lp__chk" aria-hidden="true">✓</span></button></li>`).join('')
+        || `<li class="lp__empty">${st.cat || st.q ? 'No hay fotos sueltas con este filtro. Prueba con «Todas las categorías».' : 'La biblioteca está vacía: todas tus fotos ya están en alguna galería.'}</li>`;
+      $('[data-lp-more]', d).innerHTML = st.items.length < st.total ? `<button class="btn btn--sm" type="button" data-lp-act="more">Cargar más (${st.total - st.items.length} restantes)</button>` : '';
+      $('[data-lp-count]', d).textContent = (st.total ? plural(st.total, 'foto en la biblioteca', 'fotos en la biblioteca') : '') + (st.sel.size ? ` · ${plural(st.sel.size, 'seleccionada', 'seleccionadas')}` : (multiple ? ' · toca las fotos para elegirlas' : ' · toca una foto para elegirla'));
+    };
+    const load = async reset => {
+      const seq = ++st.seq;
+      if (reset) { st.items = []; $('[data-lp-grid]', d).innerHTML = '<li class="lp__empty">Cargando fotos…</li>'; $('[data-lp-more]', d).innerHTML = ''; }
+      const qs = new URLSearchParams({ limit: '60', offset: String(st.items.length) });
+      if (st.cat) qs.set('category', st.cat); if (st.q) qs.set('q', st.q);
+      try {
+        const r = await api('GET', 'admin/library?' + qs);
+        if (seq !== st.seq || !d?.open) return;
+        st.items.push(...r.items); st.total = r.total; draw();
+      } catch (e) { if (seq === st.seq && d) $('[data-lp-grid]', d).innerHTML = `<li class="lp__empty">${esc(e.message)}</li>`; }
+    };
+    return openDialog({
+      title, submit, wide: true,
+      body: `<div class="lp">${text ? `<p>${text}</p>` : ''}
+        <div class="lib-filters"><select class="input" data-lp-cat aria-label="Categoría"><option value="">Todas las categorías</option>${tree.categories.map(c => `<option value="${esc(c.id)}" ${c.id === catId ? 'selected' : ''}>${esc(c.name)} (${c.library_count || 0})</option>`).join('')}</select>
+          <input class="input" data-lp-q type="search" placeholder="Buscar por nombre de archivo" aria-label="Buscar en la biblioteca"></div>
+        <p class="lp__count" data-lp-count></p>
+        <ul class="lp__grid" data-lp-grid></ul><div class="lp__more" data-lp-more></div></div>`,
+      onOpen: dlg => {
+        d = dlg; const box = $('.lp', d);
+        $('[data-lp-cat]', d).onchange = e => { st.cat = e.target.value; load(true); };
+        let t; $('[data-lp-q]', d).oninput = e => { clearTimeout(t); t = setTimeout(() => { st.q = e.target.value.trim(); load(true); }, 350); };
+        box.addEventListener('click', e => {
+          if (e.target.closest('[data-lp-act=more]')) return load(false);
+          const b = e.target.closest('[data-lp]'); if (!b) return;
+          const p = st.items.find(x => x.id === b.dataset.lp); if (!p) return;
+          if (!multiple) st.sel.clear();
+          st.sel.has(p.id) ? st.sel.delete(p.id) : st.sel.set(p.id, p);
+          draw();
+        });
+        load(true);
+      },
+      onSubmit: () => {
+        if (!st.sel.size) throw new Error(multiple ? 'Toca al menos una foto para agregarla.' : 'Toca una foto para elegirla.');
+        return [...st.sel.values()];
+      }
+    });
+  }
+  /** Agrega fotos de la biblioteca a una galería, a la sección/categoría (eligiendo o creando galería) o al portafolio. */
+  async function addFromLibrary({ galleryId, sectionId, catId, portfolioCat } = {}) {
+    const ownerCat = portfolioCat || catId || (galleryId && find.gal(galleryId)?.cat.id) || (sectionId && find.sec(sectionId)?.cat.id) || '';
+    const hasOwn = ownerCat && (find.cat(ownerCat)?.library_count || 0) > 0;
+    const where = galleryId ? `a «${find.gal(galleryId)?.gal.name || gal?.name || 'esta galería'}»` : portfolioCat ? `al portafolio de ${find.cat(portfolioCat)?.name || 'la categoría'}` : '';
+    const picked = await pickFromLibrary({ title: 'Agregar desde la biblioteca' + (where ? ' ' + where : ''), catId: hasOwn ? ownerCat : '' });
+    if (!picked?.length) return;
+    let g = null;
+    if (galleryId) g = find.gal(galleryId)?.gal || (gal?.id === galleryId ? gal : null);
+    else if (portfolioCat) { const res = await api('POST', `admin/categories/${encodeURIComponent(portfolioCat)}/portfolio`); await loadTree(); g = find.gal(res.gallery_id)?.gal; }
+    else g = await chooseGallery({ sectionId, catId, title: `¿A qué galería van ${(picked.length === 1 ? 'esta foto' : 'estas ' + picked.length + ' fotos')}?`, submit: 'Agregar fotos' });
+    if (!g) return;
+    await api('POST', `admin/galleries/${encodeURIComponent(g.id)}/photos`, { action: 'add', photo_ids: picked.map(p => p.id) });
+    toast(`${plural(picked.length, 'foto agregada', 'fotos agregadas')} a «${g.name}». Ya se ve en el sitio.`, 'ok');
+    await loadTree();
+    const r = route();
+    if (r.type === 'gal' && r.id === g.id) return viewGallery(g.id, renderSeq);
+    location.hash = '#/g/' + encodeURIComponent(g.id);
+  }
+
   /* ================================================================ subir fotos */
   const picker = $('#file-pick');
   function pickFiles(cb, multiple = true) {
@@ -883,7 +959,7 @@
       if (!target && gal && route().type === 'gal') return enqueue(gal, files);
       const opts = target.startsWith('sec:') ? { sectionId: target.slice(4) } : target.startsWith('cat:') ? { catId: target.slice(4) } : {};
       const n = files.filter(isPhoto).length;
-      const g = await chooseGallery({ ...opts, title: `¿A qué galería van ${plural(n, 'esta foto', 'estas fotos')}?`, submit: 'Subir fotos' });
+      const g = await chooseGallery({ ...opts, title: `¿A qué galería van ${(n === 1 ? 'esta foto' : 'estas ' + n + ' fotos')}?`, submit: 'Subir fotos' });
       if (g) { enqueue(g, files); if (route().type !== 'gal' || route().id !== g.id) location.hash = '#/g/' + encodeURIComponent(g.id); }
     } catch (err) { fail(err); }
   });
@@ -1057,6 +1133,7 @@
         <button class="btn btn--sm" type="button" data-c="center">Centrar</button>
         ${orig.src ? '<button class="btn btn--sm" type="button" data-c="orig">Volver a la foto y encuadre originales</button>' : ''}
         <button class="btn btn--sm" type="button" data-c="pick">Cambiar foto…</button>
+        <button class="btn btn--sm" type="button" data-c="pick-lib">${LIB} Elegir de la biblioteca</button>
       </div>
       <div class="cz__pick" hidden></div></div>`;
     const draw = () => {
@@ -1076,6 +1153,21 @@
       $('[data-o=y]', d).textContent = Math.round(st.y) + ' %';
     };
     const loadNat = () => { nat = null; draw(); const src = cur(); if (!src) return; const im = new Image(); im.referrerPolicy = 'no-referrer'; im.onload = () => { if (cur() === src) { nat = { w: im.naturalWidth, h: im.naturalHeight }; draw(); } }; im.src = src; };
+    const libSt = { items: [], total: 0, cat: isHome ? '' : (cat.library_count ? cat.id : '') };
+    async function showLibPicker(more = false) {
+      if (!d) return;
+      const box = $('.cz__pick', d); box.hidden = false;
+      if (!more) { libSt.items = []; box.innerHTML = '<p class="muted">Cargando la biblioteca…</p>'; }
+      const qs = new URLSearchParams({ limit: '60', offset: String(libSt.items.length) }); if (libSt.cat) qs.set('category', libSt.cat);
+      let r; try { r = await api('GET', 'admin/library?' + qs); } catch (e) { box.innerHTML = `<p class="muted">${esc(e.message)}</p>`; return; }
+      if (!d || !box.isConnected) return;
+      libSt.items.push(...r.items); libSt.total = r.total;
+      box.innerHTML = `<div class="cz__pickbar"><p class="cz__pickh">Elige la foto de portada de la biblioteca:</p>
+          <select class="input" data-c-libcat aria-label="Categoría"><option value="">Todas las categorías</option>${tree.categories.map(c => `<option value="${esc(c.id)}" ${c.id === libSt.cat ? 'selected' : ''}>${esc(c.name)} (${c.library_count || 0})</option>`).join('')}</select></div>
+        ${libSt.items.length ? `<div class="cz__grid">${libSt.items.map(ph => `<button type="button" data-src="${esc(absUrl(ph.src_large || ph.src))}" title="${esc(ph.filename || '')}"><img src="${esc(ph.thumb)}" alt="${esc(ph.filename || 'Foto')}" loading="lazy" referrerpolicy="no-referrer"></button>`).join('')}</div>` : '<p class="muted">No hay fotos en la biblioteca con este filtro.</p>'}
+        ${libSt.items.length < libSt.total ? `<div style="margin-top:10px;text-align:center"><button class="btn btn--sm" type="button" data-c="lib-more">Cargar más (${libSt.total - libSt.items.length} restantes)</button></div>` : ''}`;
+      $('[data-c-libcat]', box).onchange = e => { libSt.cat = e.target.value; showLibPicker(); };
+    }
     async function showPicker() {
       if (!d) return;
       const box = $('.cz__pick', d); box.hidden = false;
@@ -1102,6 +1194,8 @@
           if (c === 'center') { st.x = 50; st.y = 50; draw(); }
           if (c === 'orig') { st.src = ''; st.x = orig.x; st.y = orig.y; st.zoom = 1; loadNat(); }
           if (c === 'pick') showPicker();
+          if (c === 'pick-lib') showLibPicker();
+          if (c === 'lib-more') showLibPicker(true);
           const pick = e.target.closest('.cz__grid [data-src]');
           if (pick) { st.src = pick.dataset.src; st.x = 50; st.y = 50; st.zoom = 1; $$('.cz__grid button', d).forEach(b => b.classList.toggle('is-on', b === pick)); loadNat(); $('.cz__frames', d).scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
         }, { signal: ac.signal });

@@ -140,6 +140,7 @@
   async function loadTree() { tree = await api('GET', 'admin/tree'); renderSide(); }
 
   function renderSide() {
+    if (drag?.on && $('#side').contains(drag.list)) { redrawAfterDrag.add(renderSide); return; }
     const r = route();
     const active = (t, id) => r.type === t && r.id === id ? ' is-active' : '';
     const libCount = tree.categories.reduce((n, c) => n + (c.library_count || 0), 0);
@@ -147,15 +148,15 @@
     $('#side').innerHTML = `
       <a class="nav-link${r.type === 'home' ? ' is-active' : ''}" href="#/">Inicio</a>
       <a class="nav-link${r.type === 'library' ? ' is-active' : ''}" href="#/biblioteca">Biblioteca <span class="count">${libCount || ''}</span></a>
-      <div class="side__label"><span>Portafolio</span></div>
-      <ul class="tree">${tree.categories.map(c => `
-        <li><div class="t-row${active('cat', c.id)}" data-drop="cat:${esc(c.id)}">${toggle('c:' + c.id, c.name)}
+      <div class="side__label"><span>Portafolio</span><span class="side__hint" title="Arrastra para cambiar el orden (en celular, mantén presionado)">arrastra para ordenar</span></div>
+      <ul class="tree" data-sort="cat">${tree.categories.map(c => `
+        <li data-sort-id="${esc(c.id)}"><div class="t-row${active('cat', c.id)}" data-drop="cat:${esc(c.id)}">${toggle('c:' + c.id, c.name)}
           <a href="#/c/${encodeURIComponent(c.id)}"><span class="t-name">${esc(c.name)}</span></a></div>
-          ${openNodes.has('c:' + c.id) ? `<ul>${c.sections.map(s => `
-            <li><div class="t-row${active('sec', s.id)}" data-drop="sec:${esc(s.id)}">${toggle('s:' + s.id, s.name)}
+          ${openNodes.has('c:' + c.id) ? `<ul data-sort="sec:${esc(c.id)}">${c.sections.map(s => `
+            <li data-sort-id="${esc(s.id)}"><div class="t-row${active('sec', s.id)}" data-drop="sec:${esc(s.id)}">${toggle('s:' + s.id, s.name)}
               <a href="#/s/${encodeURIComponent(s.id)}"><span class="t-name">${esc(s.name)}</span></a></div>
-              ${openNodes.has('s:' + s.id) ? `<ul>${s.galleries.map(g => `
-                <li><div class="t-row t-gal${active('gal', g.id)}" data-drop="gal:${esc(g.id)}"><a href="#/g/${encodeURIComponent(g.id)}" title="${esc(g.name)}"><span class="dot${g.visible ? ' dot--on' : ''}" title="${g.visible ? 'Publicada' : 'Oculta'}"></span><span class="t-name">${esc(g.name)}</span></a><span class="count">${g.photo_count || ''}</span></div></li>`).join('') || '<li class="t-empty">Sin galerías</li>'}</ul>` : ''}
+              ${openNodes.has('s:' + s.id) ? `<ul data-sort="gal:${esc(s.id)}">${s.galleries.map(g => `
+                <li data-sort-id="${esc(g.id)}"><div class="t-row t-gal${active('gal', g.id)}" data-drop="gal:${esc(g.id)}"><a href="#/g/${encodeURIComponent(g.id)}" title="${esc(g.name)}"><span class="dot${g.visible ? ' dot--on' : ''}" title="${g.visible ? 'Publicada' : 'Oculta'}"></span><span class="t-name">${esc(g.name)}</span></a><span class="count">${g.photo_count || ''}</span></div></li>`).join('') || '<li class="t-empty">Sin galerías</li>'}</ul>` : ''}
             </li>`).join('') || '<li class="t-empty">Sin secciones</li>'}</ul>` : ''}
         </li>`).join('')}</ul>
       <button class="btn btn--ghost side__add" type="button" data-act="new-category">${icon.plus} Nueva categoría</button>`;
@@ -268,13 +269,10 @@
 
   function galleryCard(g, withPath = false) {
     const f = withPath ? (g.cat ? g : find.gal(g.id) && { ...g, ...find.gal(g.id) }) : null;
-    return `<article class="gcard" data-drop="gal:${esc(g.id)}" data-id="${esc(g.id)}">
+    return `<article class="gcard" data-drop="gal:${esc(g.id)}" data-id="${esc(g.id)}"${withPath ? '' : ` data-sort-id="${esc(g.id)}"`}>${withPath ? '' : '<span class="gcard__grip" aria-hidden="true" title="Arrastra para cambiar el orden">⠿</span>'}
       <a class="gcard__img" href="#/g/${encodeURIComponent(g.id)}" aria-label="Abrir ${esc(g.name)}">${g.cover ? `<img src="${esc(g.cover)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '<span class="gcard__ph">Sin fotos todavía<br>Arrastra fotos aquí</span>'}</a>
       <div class="gcard__body"><a class="gcard__name" href="#/g/${encodeURIComponent(g.id)}">${esc(g.name)}</a>
         <div class="gcard__meta"><span>${f && f.cat ? esc(f.cat.name + ' · ' + f.sec.name) : plural(g.photo_count || 0, 'foto', 'fotos')}</span>${g.visible ? '<span class="badge badge--ok">En el sitio</span>' : '<span class="badge">No se muestra</span>'}</div>
-        ${withPath ? '' : `<div class="gcard__meta"><span>Orden</span><span class="gcard__tools">
-          <button class="icon-btn" data-act="gal-up" data-id="${esc(g.id)}" aria-label="Mover antes">${icon.left}</button>
-          <button class="icon-btn" data-act="gal-down" data-id="${esc(g.id)}" aria-label="Mover después">${icon.right}</button></span></div>`}
       </div></article>`;
   }
 
@@ -290,14 +288,30 @@
           <button class="btn" data-act="rename-cat">${icon.edit} Renombrar</button>
           <button class="btn btn--danger" data-act="delete-cat">${icon.trash} Eliminar</button>
         </div></div>
-      ${c.sections.length ? `<ul class="rows">${c.sections.map((s, i) => `
-        <li class="rowi" data-drop="sec:${esc(s.id)}">
+      ${portfolioBlock(c)}
+      ${c.sections.length ? `<h2 class="subhead">Secciones y subgalerías <small>Arrastra para cambiar el orden</small></h2><ul class="rows" data-sort="sec:${esc(c.id)}">${c.sections.map((s, i) => `
+        <li class="rowi" data-drop="sec:${esc(s.id)}" data-sort-id="${esc(s.id)}"><span class="grip" aria-hidden="true">⠿</span>
           <a class="rowi__main" href="#/s/${encodeURIComponent(s.id)}"><strong>${esc(s.name)}</strong><span>${plural(s.galleries.length, 'galería', 'galerías')}</span></a>
           <span class="rowi__tools">
-            <button class="icon-btn" data-act="sec-up" data-id="${esc(s.id)}" ${i ? '' : 'disabled'} aria-label="Subir ${esc(s.name)}">${icon.up}</button>
-            <button class="icon-btn" data-act="sec-down" data-id="${esc(s.id)}" ${i < c.sections.length - 1 ? '' : 'disabled'} aria-label="Bajar ${esc(s.name)}">${icon.down}</button>
             <button class="icon-btn" data-act="rename-sec" data-id="${esc(s.id)}" aria-label="Renombrar ${esc(s.name)}">${icon.edit}</button>
           </span></li>`).join('')}</ul>` : '<div class="empty">Esta categoría todavía no tiene secciones. Crea una con «Nueva sección».</div>'}`;
+  }
+
+  /* Página pública de cada categoría (las de siempre tienen su propia dirección) */
+  const PUBLIC_PAGE = { fifteen: 'fifteen', wedding: 'wedding', portraits: 'portrait', babies: 'bebes' };
+  const KNOWN_CATS = ['wedding', 'fifteen', 'portraits', 'lingerie', 'maternity', 'babies', 'advertising', 'gastronomy', 'corporate', 'muertos'];
+  const publicCatUrl = id => KNOWN_CATS.includes(id) ? `../${PUBLIC_PAGE[id] || id}/index.html` : '../categoria/index.html?id=' + encodeURIComponent(id);
+  const portfolioOf = c => { const s = c.sections.find(x => x.slug === 'portafolio'); return s && s.galleries.find(g => g.slug === 'portafolio') || null; };
+  /** El portafolio de la categoría: las fotos que se ven en su página pública. */
+  function portfolioBlock(c) {
+    const g = portfolioOf(c), n = g?.photo_count || 0;
+    return `<section class="pfolio" data-drop="${g ? 'gal:' + esc(g.id) : 'cat:' + esc(c.id)}">
+      <a class="pfolio__img" href="${g ? '#/g/' + encodeURIComponent(g.id) : '#/c/' + encodeURIComponent(c.id)}" ${g ? '' : 'data-act="open-portfolio"'} aria-label="Abrir el portafolio de ${esc(c.name)}">${g?.cover ? `<img src="${esc(g.cover)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '<span class="pfolio__ph">Sin fotos todavía</span>'}</a>
+      <div class="pfolio__body"><span class="pfolio__eyebrow">Página pública de la categoría</span>
+        <h2>Portafolio de ${esc(c.name)}</h2>
+        <p>${n ? `${plural(n, 'foto', 'fotos')} en la página de ${esc(c.name)}. Ábrelo para subir, quitar, reemplazar u ordenar.` : `Todavía no tiene fotos: mientras esté vacío, la página muestra un aviso elegante. Sube aquí las fotos de ${esc(c.name)}.`} También puedes arrastrar fotos sobre este recuadro.</p>
+        <div class="actions"><button class="btn btn--accent" type="button" data-act="open-portfolio">${g ? 'Abrir portafolio' : icon.plus + ' Crear portafolio y subir fotos'}</button>
+          <a class="btn" href="${publicCatUrl(c.id)}" target="_blank" rel="noopener">${icon.eye} Ver página</a></div></div></section>`;
   }
 
   /* ---------------------------------------------------------------- sección */
@@ -314,7 +328,7 @@
           <button class="btn btn--danger" data-act="delete-sec">${icon.trash} Eliminar</button>
         </div></div>
       <div data-drop="sec:${esc(s.id)}" style="border-radius:var(--radius)">
-      ${s.galleries.length ? `<div class="gcards">${s.galleries.map(g => galleryCard(g)).join('')}</div>` : '<div class="empty">Sin galerías. Crea una o arrastra fotos aquí para crearla al momento.</div>'}</div>`;
+      ${s.galleries.length ? `${s.galleries.length > 1 ? '<p class="hint">Arrastra las galerías para cambiar el orden (en celular, mantén presionada una galería).</p>' : ''}<div class="gcards" data-sort="gal:${esc(s.id)}">${s.galleries.map(g => galleryCard(g)).join('')}</div>` : '<div class="empty">Sin galerías. Crea una o arrastra fotos aquí para crearla al momento.</div>'}</div>`;
   }
 
   /* ---------------------------------------------------------------- galería */
@@ -347,27 +361,26 @@
         <div class="dropzone__text"><strong>Arrastra aquí fotos o una carpeta completa</strong><span>JPG, PNG, WEBP, HEIC, TIFF · hasta 200 MB por foto · se guardan en Google Drive</span></div>
         <button class="btn btn--primary" data-act="pick">Elegir fotos</button></div>
       <div class="gtool"><span class="gtool__count" id="pcount"></span>
-        <div class="actions">${photos.length > 1 ? `<button class="btn btn--sm${sorting ? ' btn--primary' : ''}" data-act="sort">${sorting ? 'Terminar de ordenar' : 'Ordenar'}</button>` : ''}
-          ${photos.length ? `<button class="btn btn--sm" data-act="select-all">${selected.size === photos.length ? 'Quitar selección' : 'Seleccionar todas'}</button>` : ''}</div></div>
+        <div class="actions">${photos.length ? `<button class="btn btn--sm" data-act="select-all">${selected.size === photos.length ? 'Quitar selección' : 'Seleccionar todas'}</button>` : ''}</div></div>
       <div id="selbar"></div>
-      <ul class="pgrid" id="pgrid"></ul>`;
+      <ul class="pgrid" id="pgrid" data-sort="photo:${esc(g.id)}"></ul>`;
     drawPhotos();
   }
 
   function drawPhotos() {
     const grid = $('#pgrid'); if (!grid) return;
+    if (drag?.on && grid.contains(drag.list)) { redrawAfterDrag.add(drawPhotos); return; }
     for (const id of [...selected]) if (!photos.some(p => p.id === id)) selected.delete(id);
-    grid.className = 'pgrid' + (selected.size ? ' is-selecting' : '') + (sorting ? ' is-sorting' : '');
-    const desktop = !matchMedia('(pointer:coarse)').matches;
+    grid.className = 'pgrid' + (selected.size ? ' is-selecting' : '');
     grid.innerHTML = photos.map((p, i) => `
-      <li class="ptile${selected.has(p.id) ? ' is-selected' : ''}${p.visible ? '' : ' is-hidden'}" data-id="${esc(p.id)}" ${sorting && desktop ? 'draggable="true"' : ''}>
-        <button class="ptile__img" type="button" data-act="open" aria-label="${sorting ? 'Foto ' + (i + 1) : 'Editar ' + esc(p.filename || 'foto')}"><img src="${esc(p.thumb)}" alt="${esc(p.alt)}" loading="lazy" draggable="false" referrerpolicy="no-referrer" style="object-position:${p.crop_x}% ${p.crop_y}%"></button>
-        ${sorting ? '' : `<label class="ptile__check" title="Seleccionar"><input type="checkbox" data-act="check" ${selected.has(p.id) ? 'checked' : ''} aria-label="Seleccionar ${esc(p.filename || 'foto')}"></label>`}
+      <li class="ptile${selected.has(p.id) ? ' is-selected' : ''}${p.visible ? '' : ' is-hidden'}" data-id="${esc(p.id)}" data-sort-id="${esc(p.id)}">
+        <button class="ptile__img" type="button" data-act="open" aria-label="Editar ${esc(p.filename || 'foto ' + (i + 1))}"><img src="${esc(p.thumb)}" alt="${esc(p.alt)}" loading="lazy" draggable="false" referrerpolicy="no-referrer" style="object-position:${p.crop_x}% ${p.crop_y}%"></button>
+        <label class="ptile__check" title="Seleccionar"><input type="checkbox" data-act="check" ${selected.has(p.id) ? 'checked' : ''} aria-label="Seleccionar ${esc(p.filename || 'foto')}"></label>
+        <button type="button" class="ptile__del" data-act="del-photo" title="Eliminar esta foto" aria-label="Eliminar ${esc(p.filename || 'foto ' + (i + 1))}">${icon.trash}</button>
         <span class="ptile__badges">${gal.cover_photo_id === p.id ? '<span>Portada</span>' : ''}${p.visible ? '' : '<span>Oculta</span>'}</span>
         <span class="ptile__name">${esc(p.filename || '')}</span>
-        <div class="ptile__move"><button type="button" data-act="mv-left" ${i ? '' : 'disabled'} aria-label="Mover antes">${icon.left}</button><button type="button" data-act="mv-right" ${i < photos.length - 1 ? '' : 'disabled'} aria-label="Mover después">${icon.right}</button></div>
       </li>`).join('');
-    $('#pcount').textContent = photos.length ? `${plural(photos.length, 'foto', 'fotos')}${sorting ? ' · arrastra o usa las flechas para cambiar el orden' : ''}` : 'Esta galería no tiene fotos todavía.';
+    $('#pcount').textContent = photos.length ? `${plural(photos.length, 'foto', 'fotos')}${photos.length > 1 ? ' · arrastra una foto para cambiar el orden (en celular, mantén presionada)' : ''}` : 'Esta galería no tiene fotos todavía.';
     const one = selected.size === 1 ? photos.find(p => p.id === [...selected][0]) : null;
     $('#selbar').innerHTML = selected.size ? `<div class="selbar"><strong>${plural(selected.size, 'foto seleccionada', 'fotos seleccionadas')}</strong>
       ${one ? `<button class="btn btn--sm" data-act="sel-cover">Usar como portada</button>` : ''}
@@ -376,36 +389,6 @@
       <button class="btn btn--sm" data-act="sel-clear">Cancelar</button></div>` : '';
   }
 
-  /* Ordenar arrastrando (escritorio) */
-  let dragId = null, orderBefore = '';
-  main.addEventListener('dragstart', e => {
-    const t = e.target.closest('.ptile'); if (!t || !sorting) return;
-    dragId = t.dataset.id; orderBefore = photos.map(p => p.id).join();
-    e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/x-ja-photo', dragId);
-    requestAnimationFrame(() => t.classList.add('is-dragging'));
-  });
-  main.addEventListener('dragover', e => {
-    if (!dragId) return;
-    const t = e.target.closest('.ptile'); e.preventDefault();
-    if (!t || t.dataset.id === dragId) return;
-    const dragged = $(`.ptile[data-id="${CSS.escape(dragId)}"]`, main); const r = t.getBoundingClientRect();
-    const after = (e.clientX - r.left) > r.width / 2;
-    t.parentNode.insertBefore(dragged, after ? t.nextSibling : t);
-  });
-  main.addEventListener('dragend', () => {
-    if (!dragId) return;
-    const ids = $$('#pgrid .ptile').map(t => t.dataset.id); dragId = null;
-    if (ids.join() !== orderBefore) { photos = ids.map(id => photos.find(p => p.id === id)); saveOrder(); }
-    drawPhotos();
-  });
-  let orderTimer = 0;
-  function saveOrder() {
-    clearTimeout(orderTimer);
-    orderTimer = setTimeout(async () => {
-      try { await api('POST', `admin/galleries/${gal.id}/photos`, { action: 'reorder', ids: photos.map(p => p.id) }); toast('Orden guardado.', 'ok'); refreshCover(); }
-      catch (e) { fail(e); viewGallery(gal.id, renderSeq); }
-    }, 500);
-  }
   function refreshCover() { loadTree().catch(() => {}); }
 
   /* ================================================================ acciones de las vistas */
@@ -426,33 +409,29 @@
         case 'new-section': return newSection(r.id);
         case 'rename-cat': return renameCategory(r.id);
         case 'delete-cat': return deleteCategory(r.id);
-        case 'sec-up': case 'sec-down': return moveSection(b.dataset.id, act === 'sec-up' ? -1 : 1);
+        case 'open-portfolio': {
+          e.preventDefault();
+          const res = await api('POST', `admin/categories/${encodeURIComponent(r.id)}/portfolio`);
+          await loadTree(); location.hash = '#/g/' + encodeURIComponent(res.gallery_id); return;
+        }
         case 'rename-sec': return editSection(b.dataset.id);
         /* sección */
         case 'new-gallery-here': return newGallery({ sectionId: r.id });
         case 'edit-sec': return editSection(r.id);
         case 'delete-sec': return deleteSection(r.id);
-        case 'gal-up': case 'gal-down': return moveGallery(b.dataset.id, act === 'gal-up' ? -1 : 1);
         /* galería */
         case 'pick': return pickFiles(files => enqueue(gal, files));
         case 'publish': await api('POST', `admin/galleries/${gal.id}/publish`); toast('La galería ya se ve en el sitio.', 'ok'); await loadTree(); return viewGallery(gal.id, renderSeq);
         case 'design': return designEditor();
         case 'edit-gal': return editGallery();
         case 'delete-gal': return deleteGallery();
-        case 'sort': sorting = !sorting; selected.clear(); return drawGallery();
+        case 'del-photo': return deletePhotos([b.closest('.ptile').dataset.id]);
         case 'select-all': if (selected.size === photos.length) selected.clear(); else photos.forEach(p => selected.add(p.id)); return drawGallery();
         case 'open': {
           const id = b.closest('.ptile').dataset.id;
           if (sorting) return;
           if (selected.size) { selected.has(id) ? selected.delete(id) : selected.add(id); return drawPhotos(); }
           return editPhoto(id);
-        }
-        case 'mv-left': case 'mv-right': {
-          const id = b.closest('.ptile').dataset.id, i = photos.findIndex(p => p.id === id), j = i + (act === 'mv-left' ? -1 : 1);
-          if (j < 0 || j >= photos.length) return;
-          [photos[i], photos[j]] = [photos[j], photos[i]]; drawPhotos();
-          $(`.ptile[data-id="${CSS.escape(id)}"] [data-act="${act}"]`, main)?.focus();
-          return saveOrder();
         }
         case 'sel-clear': selected.clear(); return drawGallery();
         case 'sel-cover': await api('PUT', 'admin/galleries/' + gal.id, { cover_photo_id: [...selected][0] }); gal.cover_photo_id = [...selected][0]; selected.clear(); toast('Portada actualizada.', 'ok'); drawGallery(); return refreshCover();
@@ -510,19 +489,7 @@
     if (!await askConfirm({ title: 'Eliminar sección', text: n ? `«${esc(sec.name)}» tiene ${plural(n, 'galería', 'galerías')}. Se eliminarán del panel y sus fotos pasarán a la Biblioteca. <strong>No se borra nada de Google Drive.</strong>` : `¿Eliminar la sección «${esc(sec.name)}»?`, submit: 'Eliminar sección' })) return;
     await api('DELETE', `admin/sections/${id}${n ? '?force=1' : ''}`); toast('Sección eliminada.', 'ok'); await loadTree(); location.hash = '#/c/' + encodeURIComponent(cat.id);
   }
-  async function moveSection(id, dir) {
-    const { cat } = find.sec(id); const ids = cat.sections.map(s => s.id), i = ids.indexOf(id), j = i + dir;
-    if (j < 0 || j >= ids.length) return;
-    [ids[i], ids[j]] = [ids[j], ids[i]];
-    await api('POST', 'admin/sections/reorder', { category_id: cat.id, ids }); await loadTree(); render();
-  }
   /* ---------- galerías ---------- */
-  async function moveGallery(id, dir) {
-    const { sec } = find.gal(id); const ids = sec.galleries.map(g => g.id), i = ids.indexOf(id), j = i + dir;
-    if (j < 0 || j >= ids.length) return;
-    [ids[i], ids[j]] = [ids[j], ids[i]];
-    await api('POST', 'admin/galleries/reorder', { section_id: sec.id, ids }); await loadTree(); render();
-  }
   /** Selector categoría → sección → galería (o una nueva). Devuelve la galería elegida/creada. */
   async function chooseGallery({ title = 'Elegir galería', text = '', catId, sectionId, exclude, submit = 'Continuar', allowNew = true, onlyNew = false } = {}) {
     if (!tree.categories.length) { toast('Primero crea una categoría.', 'err'); return null; }
@@ -568,11 +535,11 @@
   async function newGallery({ sectionId, catId }) {
     const s = sectionId ? find.sec(sectionId) : null;
     if (!s) {
-      const g = await chooseGallery({ title: 'Nueva galería', submit: 'Crear', catId, onlyNew: true, text: 'Elige dónde va la galería y escribe su nombre. Se crea oculta: publícala cuando esté lista.' });
+      const g = await chooseGallery({ title: 'Nueva galería', submit: 'Crear', catId, onlyNew: true, text: 'Elige dónde va la galería y escribe su nombre. Se verá en el sitio en cuanto le subas fotos.' });
       if (g) { toast('Galería creada.', 'ok'); location.hash = '#/g/' + encodeURIComponent(g.id); }
       return;
     }
-    const name = await askText({ title: 'Nueva galería en ' + s.sec.name, label: 'Nombre de la galería', hint: 'Por ejemplo: Carlos y Fer. Se crea oculta: publícala cuando esté lista.', submit: 'Crear' });
+    const name = await askText({ title: 'Nueva galería en ' + s.sec.name, label: 'Nombre de la galería', hint: 'Por ejemplo: Carlos y Fer. Se verá en el sitio en cuanto le subas fotos.', submit: 'Crear' });
     if (!name) return;
     const r = await api('POST', 'admin/galleries', { section_id: sectionId, name }); await loadTree();
     toast('Galería creada.', 'ok'); location.hash = '#/g/' + encodeURIComponent(r.id);
@@ -627,7 +594,7 @@
     await loadTree(); viewGallery(gal.id, renderSeq);
   }
   async function deletePhotos(ids) {
-    if (!await askConfirm({ title: `Eliminar ${plural(ids.length, 'foto', 'fotos')}`, text: `Se quitarán de la galería y los archivos irán a la <strong>papelera de Google Drive</strong> (se pueden recuperar durante 30 días).`, submit: 'Eliminar' })) return;
+    if (!await askConfirm({ title: `Eliminar ${plural(ids.length, 'foto', 'fotos')}`, text: `Se quitarán de la galería y del sitio. Las que están guardadas en Google Drive irán a su <strong>papelera</strong> (se pueden recuperar durante 30 días).`, submit: 'Eliminar' })) return;
     const r = await api('POST', `admin/galleries/${gal.id}/photos`, { action: 'delete', photo_ids: ids });
     selected.clear();
     if (r.failed?.length) toast(`${r.deleted} eliminadas; ${r.failed.length} no se pudieron borrar de Drive.`, 'err');
@@ -938,15 +905,16 @@
     grid: ['Cuadrícula', 'Fotos del mismo tamaño en filas'], masonry: ['Mosaico', 'Columnas que respetan cada foto'],
     editorial: ['Editorial', 'Una grande y luego en pares'], single: ['Una por pantalla', 'Cada foto ocupa la pantalla'],
     vertical: ['Vertical', 'Una debajo de otra'], carousel: ['Carrusel', 'Se desliza de lado'],
-    magazine: ['Revista', 'Tamaños combinados'], free: ['Libre', 'Acomódalas arrastrando']
+    magazine: ['Revista', 'Tamaños combinados'], free: ['Libre', 'Acomódalas arrastrando'],
+    parallax: ['Columnas en movimiento', 'Cada columna se desliza a su ritmo']
   };
   const OPT = {
     aspect: { original: 'Original de cada foto', '1:1': 'Cuadrada 1:1', '4:5': 'Vertical 4:5', '2:3': 'Vertical 2:3', '3:2': 'Horizontal 3:2', '16:9': 'Panorámica 16:9' },
-    anim: { none: 'Sin animación', fade: 'Aparecer suave', zoom: 'Acercamiento', 'slide-up': 'Subir', 'slide-left': 'Entrar de lado', stagger: 'Una tras otra', reveal: 'Cortina' },
+    anim: { none: 'Sin animación', fade: 'Aparecer suave', zoom: 'Acercamiento', 'slide-up': 'Subir', 'slide-left': 'Entrar de lado', stagger: 'Una tras otra', reveal: 'Cortina', grow: 'Crecer al aparecer' },
     ease: { smooth: 'Suave', ease: 'Natural', 'ease-out': 'Frenado', 'ease-in-out': 'Entrada y salida' },
     hover: { none: 'Nada', zoom: 'Acercar', lift: 'Elevar', brighten: 'Iluminar', grayscale: 'Blanco y negro → color' },
     mobile: { same: 'Igual que en computadora', single: 'Una por fila', grid: 'Cuadrícula', carousel: 'Carrusel' },
-    title: { top: 'Arriba', hidden: 'Sin título' }
+    title: { top: 'Arriba', spaced: 'Letras espaciadas', big: 'Grande, detrás de las fotos', hidden: 'Sin título' }
   };
   async function designEditor() {
     if (!window.JAGallery) { toast('No se pudo cargar la vista previa. Recarga la página.', 'err'); return; }
@@ -957,6 +925,9 @@
     const colorIn = (k, label) => `<label class="dz-f dz-f--color"><span>${label}</span><input type="color" data-k="${k}"></label>`;
     const body = `<div class="dz">
       <div class="dz__ctl">
+        <fieldset class="dz-g"><legend>Diseños de referencia</legend><div class="dz-refs">
+          <button type="button" class="btn btn--sm" data-ref="portfolio">Portafolio · mosaico que crece</button>
+          <button type="button" class="btn btn--sm" data-ref="subgallery">Subgalería · columnas en movimiento</button></div></fieldset>
         <fieldset class="dz-g"><legend>Estilo</legend><div class="dz-styles">${Object.entries(STYLE_INFO).map(([k, [t, d]]) => `<button type="button" class="dz-style" data-style="${k}"><i class="dz-ico dz-ico--${k}"><b></b><b></b><b></b><b></b><b></b></i><strong>${t}</strong><small>${d}</small></button>`).join('')}</div></fieldset>
         <fieldset class="dz-g"><legend>Tamaño y espacio</legend>
           ${range('columns', 'Columnas', 1, 6)}${range('columns_tablet', 'Columnas en tableta', 1, 4)}${range('gap', 'Espacio entre fotos', 0, 120, 1, ' px')}
@@ -964,7 +935,8 @@
           ${range('max_width', 'Ancho máximo (0 = toda la pantalla)', 0, 2400, 50, ' px')}${range('padding_x', 'Margen a los lados', 0, 240, 1, ' px')}${range('padding_y', 'Margen arriba y abajo', 0, 240, 1, ' px')}</fieldset>
         <fieldset class="dz-g"><legend>Colores y bordes</legend>
           ${colorIn('background', 'Fondo')}${colorIn('text_color', 'Texto')}${range('border_width', 'Grosor del borde', 0, 24, 1, ' px')}${colorIn('border_color', 'Color del borde')}${range('border_radius', 'Esquinas redondeadas', 0, 48, 1, ' px')}
-          ${select('title_position', 'Título de la galería', OPT.title)}</fieldset>
+          ${select('title_position', 'Título de la galería', OPT.title)}
+          <label class="dz-f dz-f--check"><input type="checkbox" data-k="captions"><span>Mostrar el texto de cada foto debajo</span></label></fieldset>
         <fieldset class="dz-g"><legend>Animación</legend>
           ${select('animation.type', 'Entrada de las fotos', OPT.anim)}${range('animation.duration', 'Duración', 150, 3000, 50, ' ms')}${range('animation.intensity', 'Intensidad', 0, 100, 1, ' %')}
           ${range('animation.stagger', 'Pausa entre fotos', 0, 600, 10, ' ms')}${select('animation.easing', 'Movimiento', OPT.ease)}${select('hover', 'Al pasar el cursor', OPT.hover)}</fieldset>
@@ -987,7 +959,7 @@
         d.classList.add('dlg--design');
         const stage = $('.dz-stage', d), canvas = $('.dz-canvas', d), host = $('.dz-gal', d);
         const sync = () => {
-          $$('[data-k]', d).forEach(inp => { const v = get(inp.dataset.k); if (v !== undefined) inp.value = v; });
+          $$('[data-k]', d).forEach(inp => { const v = get(inp.dataset.k); if (inp.type === 'checkbox') inp.checked = !!v; else if (v !== undefined) inp.value = v; });
           $$('output[data-o]', d).forEach(o => { o.textContent = get(o.dataset.o); });
           $$('.dz-style', d).forEach(b => b.classList.toggle('is-on', b.dataset.style === L.style));
           $('[data-free-hint]', d).hidden = L.style !== 'free' || view === 'm';
@@ -1008,12 +980,14 @@
         addEventListener('resize', fit);
         d.addEventListener('input', e => {
           const k = e.target.dataset.k; if (!k) return;
-          setv(k, e.target.type === 'range' ? Number(e.target.value) : e.target.value);
+          setv(k, e.target.type === 'checkbox' ? e.target.checked : e.target.type === 'range' ? Number(e.target.value) : e.target.value);
           sync(); later();
         });
         d.addEventListener('click', e => {
           const st = e.target.closest('[data-style]');
           if (st) { L = { ...L, ...(presets[st.dataset.style] || {}), style: st.dataset.style }; sync(); draw(); }
+          const ref = e.target.closest('[data-ref]'), refL = ref && tree.layout_options?.[ref.dataset.ref];
+          if (refL) { L = { ...JSON.parse(JSON.stringify(refL)), free_items: L.free_items }; sync(); draw(); }
           const v = e.target.closest('[data-view]');
           if (v) { view = v.dataset.view; $$('[data-view]', d).forEach(b => b.classList.toggle('is-on', b === v)); sync(); draw(); }
           if (e.target.closest('[data-replay]')) draw();
@@ -1026,6 +1000,168 @@
     if (!res) return;
     toast('Diseño guardado: así se ve ya en el sitio.', 'ok');
     await loadTree(); viewGallery(g.id, renderSeq);
+  }
+
+  /* ================================================================ ordenar arrastrando */
+  /* Funciona igual en categorías, secciones, galerías y fotos: con el mouse basta arrastrar;
+     en celular o tableta se mantiene presionado un momento y luego se arrastra.
+     Con el teclado: Alt + flechas. El orden se guarda solo y, si falla, todo vuelve a como estaba. */
+  let drag = null, eatClick = 0;
+  const redrawAfterDrag = new Set();
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const SORT_SKIP = 'input,select,textarea,label,.t-toggle';
+  const sortItems = list => [...list.children].filter(n => n.dataset.sortId);
+  const sortIds = list => sortItems(list).map(n => n.dataset.sortId);
+  const reorderBy = (arr, ids) => arr.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+  function scrollParent(el) {
+    for (let n = el.parentElement; n && n !== document.body; n = n.parentElement) {
+      const o = getComputedStyle(n).overflowY;
+      if ((o === 'auto' || o === 'scroll') && n.scrollHeight > n.clientHeight) return n;
+    }
+    return null;
+  }
+  document.addEventListener('pointerdown', e => {
+    if (drag || !token || e.button > 0 || !e.isPrimary) return;
+    const item = e.target.closest('[data-sort-id]'), list = item?.parentElement;
+    if (!item || !list?.dataset.sort || e.target.closest(SORT_SKIP) || sortItems(list).length < 2) return;
+    drag = { item, list, x: e.clientX, y: e.clientY, pid: e.pointerId, touch: e.pointerType !== 'mouse', on: false, timer: 0 };
+    if (drag.touch) { item.classList.add('is-pressing'); drag.timer = setTimeout(startDrag, 330); }
+  });
+  document.addEventListener('pointermove', e => {
+    const d = drag; if (!d || e.pointerId !== d.pid) return;
+    if (!d.on) {
+      if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < (d.touch ? 10 : 6)) return;
+      if (d.touch) return endDrag(true); /* se movió antes de tiempo: es desplazamiento normal */
+      startDrag();
+    }
+    e.preventDefault();
+    moveDrag(e.clientX, e.clientY);
+  }, { passive: false });
+  document.addEventListener('touchmove', e => { if (drag?.on) e.preventDefault(); }, { passive: false });
+  document.addEventListener('pointerup', e => { if (drag && e.pointerId === drag.pid) endDrag(false); });
+  document.addEventListener('pointercancel', e => { if (drag && e.pointerId === drag.pid) endDrag(true); });
+  document.addEventListener('contextmenu', e => { if (drag) e.preventDefault(); });
+  document.addEventListener('selectstart', e => { if (drag?.on) e.preventDefault(); });
+  /* los enlaces e imágenes no deben iniciar el arrastre nativo del navegador dentro de las listas */
+  document.addEventListener('dragstart', e => { if (e.target.closest?.('[data-sort] [data-sort-id]')) e.preventDefault(); });
+  document.addEventListener('click', e => { if (eatClick && Date.now() - eatClick < 450) { e.preventDefault(); e.stopPropagation(); } eatClick = 0; }, true);
+
+  function startDrag() {
+    const d = drag; if (!d || d.on) return;
+    d.item.classList.remove('is-pressing');
+    if (!d.item.isConnected) { drag = null; return; }
+    d.on = true; d.before = sortIds(d.list); d.css = d.item.getAttribute('style');
+    const r = d.item.getBoundingClientRect();
+    d.ox = d.x - r.left; d.oy = d.y - r.top; d.lx = d.x; d.ly = d.y;
+    d.horiz = sortItems(d.list).some(n => n !== d.item && Math.abs(n.getBoundingClientRect().top - r.top) < 4);
+    const ph = document.createElement(d.item.tagName === 'LI' ? 'li' : 'div');
+    ph.className = 'sort-ph'; ph.setAttribute('aria-hidden', 'true');
+    ph.style.width = r.width + 'px'; ph.style.height = r.height + 'px';
+    d.ph = ph; d.item.before(ph);
+    Object.assign(d.item.style, { position: 'fixed', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', margin: '0', zIndex: '2500', pointerEvents: 'none' });
+    const a = d.item.getBoundingClientRect(); d.fx = r.left - a.left; d.fy = r.top - a.top; /* por si un contenedor tiene transform */
+    d.item.style.left = (r.left + d.fx) + 'px'; d.item.style.top = (r.top + d.fy) + 'px';
+    d.item.classList.add('is-lifted');
+    document.body.classList.add('is-sorting');
+    d.scroller = scrollParent(d.list);
+    if (d.touch) navigator.vibrate?.(12);
+    d.raf = requestAnimationFrame(autoScroll);
+  }
+  function moveDrag(x, y) {
+    const d = drag; d.lx = x; d.ly = y;
+    d.item.style.left = (x - d.ox + d.fx) + 'px'; d.item.style.top = (y - d.oy + d.fy) + 'px';
+    const others = sortItems(d.list).filter(n => n !== d.item); if (!others.length) return;
+    let over = null, rr = null;
+    for (const n of others) { const b = n.getBoundingClientRect(); if (x >= b.left && x <= b.right && y >= b.top && y <= b.bottom) { over = n; rr = b; break; } }
+    if (!over) {
+      const lr = d.list.getBoundingClientRect(), first = others[0], last = others[others.length - 1];
+      if (x < lr.left - 40 || x > lr.right + 40) return;
+      if (y > last.getBoundingClientRect().bottom && y < lr.bottom + 60) placeAt(last, true);
+      else if (y < first.getBoundingClientRect().top && y > lr.top - 60) placeAt(first, false);
+      return;
+    }
+    placeAt(over, d.horiz ? x > rr.left + rr.width / 2 : y > rr.top + rr.height / 2);
+  }
+  const nextItem = (n, dir) => { let m = n; do m = dir > 0 ? m.nextElementSibling : m.previousElementSibling; while (m && m === drag.item); return m; };
+  function placeAt(ref, after) {
+    const d = drag;
+    if (nextItem(ref, after ? 1 : -1) === d.ph) return;
+    const sib = sortItems(d.list).filter(n => n !== d.item);
+    const first = new Map(sib.map(n => [n, n.getBoundingClientRect()]));
+    if (after) ref.after(d.ph); else ref.before(d.ph);
+    if (reduceMotion) return;
+    for (const n of sib) {
+      const a = first.get(n), b = n.getBoundingClientRect(), dx = a.left - b.left, dy = a.top - b.top;
+      if (dx || dy) n.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: 'none' }], { duration: 230, easing: 'cubic-bezier(.2,.7,.2,1)' });
+    }
+  }
+  function autoScroll() {
+    const d = drag; if (!d?.on) return;
+    const box = d.scroller ? d.scroller.getBoundingClientRect() : { top: 0, bottom: innerHeight };
+    const edge = 70; let v = 0;
+    if (d.ly < box.top + edge) v = -Math.ceil((box.top + edge - d.ly) / 5);
+    else if (d.ly > box.bottom - edge) v = Math.ceil((d.ly - box.bottom + edge) / 5);
+    if (v) { if (d.scroller) d.scroller.scrollTop += v; else scrollBy(0, v); moveDrag(d.lx, d.ly); }
+    d.raf = requestAnimationFrame(autoScroll);
+  }
+  function endDrag(cancel) {
+    const d = drag; drag = null; if (!d) return;
+    clearTimeout(d.timer); cancelAnimationFrame(d.raf); d.item.classList.remove('is-pressing');
+    if (!d.on) return;
+    eatClick = Date.now();
+    document.body.classList.remove('is-sorting');
+    const from = d.item.getBoundingClientRect();
+    if (cancel) d.ph.remove(); else d.ph.replaceWith(d.item);
+    if (d.css == null) d.item.removeAttribute('style'); else d.item.setAttribute('style', d.css);
+    d.item.classList.remove('is-lifted');
+    const to = d.item.getBoundingClientRect();
+    if (!reduceMotion) d.item.animate([{ transform: `translate(${from.left - to.left}px,${from.top - to.top}px) scale(1.03)`, boxShadow: '0 18px 40px rgba(0,0,0,.2)' }, { transform: 'none', boxShadow: '0 0 0 rgba(0,0,0,0)' }], { duration: 260, easing: 'cubic-bezier(.2,.7,.2,1)' });
+    const ids = sortIds(d.list);
+    if (!cancel && ids.join('\n') !== d.before.join('\n')) saveSort(d.list, ids, d.before);
+    const pending = [...redrawAfterDrag]; redrawAfterDrag.clear(); pending.forEach(fn => fn());
+  }
+  /* teclado: Alt + flechas mueve el elemento enfocado */
+  document.addEventListener('keydown', e => {
+    if (!e.altKey || drag || !/^Arrow(Up|Down|Left|Right)$/.test(e.key)) return;
+    const item = e.target.closest?.('[data-sort-id]'), list = item?.parentElement; if (!list?.dataset.sort) return;
+    const items = sortItems(list), i = items.indexOf(item), j = i + (/Up|Left/.test(e.key) ? -1 : 1);
+    if (j < 0 || j >= items.length) return;
+    e.preventDefault();
+    const before = sortIds(list);
+    if (j < i) items[j].before(item); else items[j].after(item);
+    e.target.focus();
+    saveSort(list, sortIds(list), before);
+  });
+
+  /* aviso «Guardando orden…» */
+  const savePill = (() => {
+    let el = null, t = 0;
+    return (state, msg) => {
+      if (!el) { el = document.createElement('div'); el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite'); document.body.append(el); }
+      clearTimeout(t); el.textContent = msg; el.className = 'savepill is-on savepill--' + state;
+      if (state !== 'busy') t = setTimeout(() => el.classList.remove('is-on'), state === 'err' ? 4000 : 1800);
+    };
+  })();
+  let sortChain = Promise.resolve();
+  function saveSort(list, ids, before) {
+    const kind = list.dataset.sort, cut = kind.indexOf(':'), type = cut < 0 ? kind : kind.slice(0, cut), parent = cut < 0 ? '' : kind.slice(cut + 1);
+    const fromSide = $('#side').contains(list);
+    const revert = () => { if (!list.isConnected) return; before.forEach(id => { const n = sortItems(list).find(x => x.dataset.sortId === id); if (n) list.append(n); }); };
+    savePill('busy', 'Guardando orden…');
+    sortChain = sortChain.then(async () => {
+      try {
+        if (type === 'cat') { await api('POST', 'admin/categories/reorder', { ids }); reorderBy(tree.categories, ids); }
+        else if (type === 'sec') { await api('POST', 'admin/sections/reorder', { category_id: parent, ids }); const c = find.cat(parent); if (c) reorderBy(c.sections, ids); }
+        else if (type === 'gal') { await api('POST', 'admin/galleries/reorder', { section_id: parent, ids }); const f = find.sec(parent); if (f) reorderBy(f.sec.galleries, ids); }
+        else if (type === 'photo') { await api('POST', `admin/galleries/${encodeURIComponent(parent)}/photos`, { action: 'reorder', ids }); if (gal && gal.id === parent) reorderBy(photos, ids); refreshCover(); }
+        savePill('ok', 'Orden guardado ✓');
+        if (type !== 'photo') { renderSide(); if (fromSide && ['cat', 'sec'].includes(route().type)) render(); }
+      } catch (err) {
+        revert(); savePill('err', 'No se pudo guardar el orden; quedó como estaba.'); fail(err);
+        if (type !== 'photo') loadTree().then(() => { if (['cat', 'sec'].includes(route().type)) render(); }).catch(() => {});
+        else if (gal && gal.id === parent) { reorderBy(photos, before); drawPhotos(); }
+      }
+    });
   }
 
   /* ================================================================ arranque */

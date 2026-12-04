@@ -19,6 +19,15 @@
     {id:'lingerie',name:'Lencería'},{id:'maternity',name:'Maternidad'},{id:'advertising',name:'Publicidad'},
     {id:'portraits',name:'Retratos'},{id:'gastronomy',name:'Gastronomía'},{id:'corporate',name:'Corporativo'}
   ]).map(c => [c.id, c.name]);
+  /* Página pública de cada categoría (las de siempre conservan su dirección; las nuevas usan categoria/) */
+  const PAGE_OF = { fifteen: 'fifteen', wedding: 'wedding', portraits: 'portrait', babies: 'bebes' };
+  const KNOWN = ['wedding', 'fifteen', 'portraits', 'lingerie', 'maternity', 'babies', 'advertising', 'gastronomy', 'corporate', 'muertos'];
+  const catPage = id => (KNOWN.includes(id) ? p((PAGE_OF[id] || id) + '/index.html') : p('categoria/index.html') + '?id=' + encodeURIComponent(id));
+  const INVITA = { url: 'https://invitaxalapa.jorge-arreola-fotografia.com/', label: 'Invitaciones digitales' };
+  function menuItems(list) {
+    return list.map(([id, t]) => `<li><a href="${catPage(id)}">${esc(t)}.</a></li>`).join('') +
+      `<li><a href="${anchor('video')}">Video.</a></li><li><a class="menu__invita" href="${INVITA.url}" target="_blank" rel="noopener">${INVITA.label}.</a></li><li><a href="${p('contacto/index.html')}">Contacto.</a></li>`;
+  }
   $('#site-header').innerHTML = `<header class="hdr" id="hdr"><div class="hdr__in">
     <ul class="social">${(S.social || []).map(s => `<li><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.name)}</a></li>`).join('')}</ul>
     <a class="logo" href="${p('index.html')}" aria-label="${esc(S.brand)}, inicio">${logo('n', S.brand)}</a>
@@ -29,7 +38,7 @@
   menu.setAttribute('role', 'dialog'); menu.setAttribute('aria-modal', 'true'); menu.setAttribute('aria-label', 'Menú');
   menu.innerHTML = `<button class="menu__close" type="button" aria-label="Cerrar menú"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M4 4l16 16M20 4L4 20" stroke="currentColor" stroke-width="1.2" fill="none"/></svg></button>
     <div class="menu__in"><div class="menu__brand">${logo('w', '')}<h2>${esc(S.brand)}</h2><p>Portfolio</p></div>
-    <nav aria-label="Menú principal"><ul>${secs.map(([id, t]) => `<li><a href="${p((({fifteen:'fifteen',wedding:'wedding',portraits:'portrait'})[id] || id) + '/index.html')}">${esc(t)}.</a></li>`).join('')}<li><a href="${anchor('video')}">Video.</a></li><li><a href="${p('contacto/index.html')}">Contacto.</a></li></ul>${accessHtml('access')}</nav></div>`;
+    <nav aria-label="Menú principal"><ul id="menu-list">${menuItems(secs)}</ul>${accessHtml('access')}</nav></div>`;
   B.append(menu);
   $('#site-footer').innerHTML = `<footer class="ftr"><div class="ftr__logo"><a href="${p('index.html')}" aria-label="${esc(S.brand)}, inicio">${logo('n', S.brand)}</a></div>
     <div class="ftr__in"><nav aria-label="Pie de página"><ul>${['fifteen', 'portrait', 'wedding'].map(k => `<li><a href="${p(k + '/index.html')}">${k}.</a></li>`).join('')}<li><a href="${p('contacto/index.html')}">Contacto.</a></li></ul></nav>
@@ -121,7 +130,6 @@
   const PAGE_CAT = { wedding: 'wedding', fifteen: 'fifteen', portrait: 'portraits', lenceria: 'lingerie', lingerie: 'lingerie', maternidad: 'maternity', maternity: 'maternity',
     babies: 'babies', publicidad: 'advertising', advertising: 'advertising', gastronomia: 'gastronomy', gastronomy: 'gastronomy', corporativo: 'corporate', corporate: 'corporate',
     'dia-de-muertos': 'muertos', muertos: 'muertos' };
-  const catPage = id => p((({ fifteen: 'fifteen', wedding: 'wedding', portraits: 'portrait' })[id] || id) + '/index.html');
   let galleryLib = null;
   const loadGalleryLib = () => galleryLib || (galleryLib = new Promise((ok, fail) => {
     if (window.JAGallery) return ok();
@@ -138,6 +146,53 @@
     } finally { clearTimeout(t); }
   };
   const galleryUrl = g => p('galeria/index.html') + '?id=' + encodeURIComponent(g.id);
+  const siteData = API ? getJson('public/site').catch(() => null) : Promise.resolve(null);
+
+  /* El orden de las categorías que el fotógrafo arrastra en el panel se refleja en el menú y en el inicio */
+  siteData.then(site => {
+    const cats = site?.categories;
+    if (!cats?.length) return;
+    const list = $('#menu-list'); if (list) list.innerHTML = menuItems(cats.map(c => [c.id, c.name]));
+    if (!home) return;
+    const panels = cats.map(c => document.getElementById(c.id)).filter(n => n && n.matches('[data-scroll-panel]'));
+    const after = panels.length ? panels.reduce((a, n) => (a.compareDocumentPosition(n) & Node.DOCUMENT_POSITION_PRECEDING ? n : a)) : null;
+    if (after) {
+      const marker = document.createComment('categorías');
+      after.before(marker);
+      panels.forEach(n => marker.before(n));
+      marker.remove();
+    }
+    const nav = $('.intro__nav');
+    if (nav) cats.forEach(c => { const a = nav.querySelector(`a[href="#${CSS.escape(c.id)}"]`); if (a) nav.insertBefore(a, nav.querySelector('a[href="#video"]')); });
+    dispatchEvent(new Event('scroll'));
+  });
+
+  /* ---------- Invitaciones digitales (sitio independiente: aquí solo hay enlaces) ---------- */
+  function invitaSection() {
+    const s = document.createElement('section');
+    s.className = 'invita';
+    s.setAttribute('aria-labelledby', 'invita-title');
+    s.innerHTML = `<div class="invita__in">
+      <div class="invita__text reveal">
+        <p class="invita__eyebrow">Nuevo servicio · Invita Xalapa</p>
+        <h2 id="invita-title">¿Necesitas una invitación digital para tu evento?</h2>
+        <p>Creamos invitaciones digitales interactivas y personalizadas para bodas, XV años, cumpleaños, bautizos y todo tipo de celebraciones.</p>
+        <p class="invita__lead">Sorprende a tus invitados desde el primer momento con una invitación diseñada especialmente para tu evento.</p>
+        <a class="invita__btn" href="${INVITA.url}" target="_blank" rel="noopener">Conoce nuestras invitaciones<span aria-hidden="true">↗</span></a>
+      </div>
+      <a class="invita__phone reveal" href="${INVITA.url}" target="_blank" rel="noopener" aria-label="Ver invitaciones digitales de Invita Xalapa">
+        <span class="invita__screen"><img src="${p('assets/img/invitaxalapa.jpg')}" alt="Invita Xalapa · Invitaciones digitales" width="800" height="800" loading="lazy">
+          <span class="invita__card"><b>¡Estás invitado!</b><span>Confirma tu asistencia</span><i>Ver ubicación · Cuenta regresiva</i></span></span>
+      </a></div>`;
+    return s;
+  }
+  const invitaSpot = home ? $('#video') : ($('main .band') || null);
+  if (invitaSpot) {
+    const sec = invitaSection();
+    if (home) invitaSpot.after(sec); else invitaSpot.before(sec);
+    const io2 = 'IntersectionObserver' in window && !reduce ? new IntersectionObserver(es => es.forEach(x => { if (x.isIntersecting) { x.target.classList.add('is-in'); io2.unobserve(x.target); } }), { threshold: .2 }) : null;
+    $$('.reveal', sec).forEach(n => (io2 ? io2.observe(n) : n.classList.add('is-in')));
+  }
 
   function staticGallery(gal) {
     const items = (S.galleries[gal.dataset.gallery] || []).map(i => ({ ...i, src: p(i.src) }));
@@ -157,7 +212,7 @@
   }
 
   async function panelGalleries(gal, catId) {
-    const [site] = await Promise.all([getJson('public/site'), loadGalleryLib()]);
+    const [site] = await Promise.all([siteData.then(d => d || getJson('public/site')), loadGalleryLib()]);
     const cat = (site.categories || []).find(c => c.id === catId);
     const sections = (cat?.sections || []).map(s => ({ ...s, galleries: s.galleries.filter(g => g.photo_count > 0) })).filter(s => s.galleries.length);
     const isPortfolio = (s, g) => s.slug === 'portafolio' && g.slug === 'portafolio';
@@ -171,6 +226,7 @@
       window.JAGallery.render(gal, { gallery: { ...d.gallery, name: '', description: '' }, photos: d.photos, layout: d.gallery.layout });
     }
     const rest = sections.map(s => ({ ...s, galleries: s.galleries.filter(g => !isPortfolio(s, g)) })).filter(s => s.galleries.length);
+    if (!portfolio && !rest.length && site.site_photos_imported && !(S.galleries || {})[gal.dataset.gallery || '']?.length) gal.innerHTML = '<p class="jg-msg jg-msg--soon">Muy pronto compartiremos aquí nuevas fotografías.</p>';
     if (!rest.length) return;
     const box = document.createElement('div');
     box.className = 'jg-sections';
@@ -184,6 +240,20 @@
   if (gal) {
     if (API && PAGE_CAT[page]) panelGalleries(gal, PAGE_CAT[page]).catch(() => { if (gal.dataset.gallery) staticGallery(gal); });
     else staticGallery(gal);
+  }
+
+  /* ---------- Categorías creadas en el panel: categoria/index.html?id=… ---------- */
+  const catHost = $('[data-category-page]');
+  if (catHost) {
+    const id = new URLSearchParams(location.search).get('id') || '';
+    siteData.then(site => {
+      const cat = site?.categories?.find(c => c.id === id);
+      if (!cat) { $('[data-category-title]').textContent = 'Categoría no encontrada'; catHost.innerHTML = '<p class="jg-msg">Esta categoría no existe o cambió de nombre. <a class="link" href="' + p('index.html') + '">Volver al inicio</a></p>'; return; }
+      document.title = S.brand + ' · ' + cat.name;
+      $('[data-category-title]').textContent = cat.name + '.';
+      catHost.dataset.gallery = 'none';
+      return panelGalleries(catHost, cat.id);
+    }).catch(() => { catHost.innerHTML = '<p class="jg-msg">No se pudo cargar esta categoría. Revisa tu conexión e inténtalo de nuevo.</p>'; });
   }
 
   /* ---------- Página de una galería: galeria/index.html?id=… ---------- */

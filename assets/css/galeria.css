@@ -7,7 +7,7 @@
 .jg__empty{text-align:center;opacity:.7;font-size:15px}
 .jg-item{margin:0;position:relative;min-width:0}
 .jg-item__btn{display:block;width:var(--jg-scale,100%);margin:0 auto;padding:0;border:var(--jg-bw,0) solid var(--jg-bc,#fff);border-radius:var(--jg-br,0);background:none;cursor:zoom-in;overflow:hidden;color:inherit}
-.jg-item__btn img{display:block;width:100%;height:auto;max-width:none;transition:transform .7s cubic-bezier(.2,.7,.2,1),filter .4s}
+.jg-item__btn img{display:block;width:100%;height:auto;max-width:none;transition:transform 1.1s cubic-bezier(.2,.7,.2,1),filter .5s,opacity .8s ease}
 .jg-item.is-fit .jg-item__btn img{height:100%;object-fit:cover}
 .jg-item:not(.is-fit) .jg-item__btn img:not([width]){aspect-ratio:auto 4/5;background:rgba(127,127,127,.08)}
 
@@ -53,7 +53,7 @@
 
 /* efectos al pasar el cursor */
 @media (hover:hover){
-  .jg[data-hover=zoom] .jg-item__btn:hover img{transform:scale(1.06)}
+  .jg[data-hover=zoom] .jg-item__btn:hover img{transform:scale(1.045)}
   .jg[data-hover=lift] .jg-item__btn{transition:transform .5s cubic-bezier(.2,.7,.2,1),box-shadow .5s}
   .jg[data-hover=lift] .jg-item__btn:hover{transform:translateY(-6px);box-shadow:0 18px 40px rgba(0,0,0,.35)}
   .jg[data-hover=brighten] .jg-item__btn:hover img{filter:brightness(1.12)}
@@ -71,18 +71,6 @@
 .jg[data-anim=reveal] .jg-item.is-in{clip-path:inset(0 0 0 0)}
 .jg--free .jg-item:not(.is-in){transform:none}
 @media (prefers-reduced-motion:reduce){.jg .jg-item{opacity:1!important;transform:none!important;clip-path:none!important;transition:none!important}}
-
-/* ampliación */
-.jg-lock,.jg-lock body{overflow:hidden}
-.jg-lb{position:fixed;inset:0;z-index:3000;background:rgba(10,10,10,.96);display:flex;align-items:center;justify-content:center;padding:56px 70px}
-.jg-lb[hidden]{display:none}
-.jg-lb figure{margin:0;text-align:center}
-.jg-lb img{max-height:84vh;max-width:100%;width:auto;margin:0 auto;display:block}
-.jg-lb figcaption{margin-top:12px;color:#cfcfcf;font-size:13px;letter-spacing:3px}
-.jg-lb button{position:absolute;background:none;border:0;color:#fff;font-size:44px;line-height:1;padding:12px 18px;font-weight:100;cursor:pointer;min-width:48px;min-height:48px}
-.jg-lb button:hover,.jg-lb button:focus-visible{color:#d6b58a}
-.jg-lb__x{top:8px;right:10px}.jg-lb__p{left:4px;top:50%;transform:translateY(-50%)}.jg-lb__n{right:4px;top:50%;transform:translateY(-50%)}
-@media (max-width:640px){.jg-lb{padding:56px 6px}.jg-lb__p,.jg-lb__n{top:auto;bottom:10px;transform:none}.jg-nav{width:40px;height:52px;font-size:28px}}
 
 /* galerías del panel dentro de cada página de categoría */
 .jg-sections{background:var(--ink,#1f1f1f)}
@@ -102,3 +90,72 @@
 .jg-page__crumb{max-width:var(--maxw,1350px);margin:0 auto;padding:28px 5vw 0;font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:#cfcfcf}
 .jg-page__crumb a{color:#d6b58a}
 .jg-msg{padding:120px 5vw;text-align:center;font-size:16px}
+
+/* ===== Etapa 6: diseños de referencia ===== */
+/* carga progresiva: cada foto aparece suave al terminar de descargarse */
+.jg-item__btn{background:rgba(127,127,127,.12)}
+.jg-item__btn img:not(.is-loaded){opacity:0}
+.jg-item__cap{display:flex;justify-content:space-between;gap:12px;margin-top:10px;font-size:11px;font-weight:400;letter-spacing:.16em;text-transform:uppercase;opacity:.75}
+
+/* título con letras espaciadas (portafolio de cada categoría) */
+.jg__head--spaced{text-align:left;max-width:none;margin-bottom:calc(var(--jg-pad-y,60px) * .7)}
+.jg__head--spaced h2{font-weight:200;font-size:clamp(1.6rem,3.4vw,2.8rem);letter-spacing:.42em}
+.jg__head{animation:jg-head 1.2s cubic-bezier(.2,.7,.2,1) both}
+@keyframes jg-head{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
+
+/* título gigante detrás de las fotos (subgalerías) */
+.jg__in{position:relative}
+.jg__big{position:absolute;inset:0;pointer-events:none;z-index:0}
+.jg__big span{position:sticky;top:calc(50vh - .5em);display:block;text-align:center;font-family:'Bodoni 72','Didot','Playfair Display',Georgia,'Times New Roman',serif;font-weight:400;
+  font-size:clamp(3rem,10.5vw,10.5rem);line-height:1;letter-spacing:-.01em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:clip;color:var(--jg-fg,#111);opacity:.92;animation:jg-head 1.4s cubic-bezier(.2,.7,.2,1) both}
+.jg[data-title=big] .jg__body{position:relative;z-index:1;margin-top:clamp(40px,12vh,140px)}
+.jg__sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.jg__desc{position:relative;z-index:1;max-width:620px;margin:0 auto;text-align:center;font-weight:300;font-size:15px;line-height:1.7;opacity:.85}
+@media (max-width:640px){.jg__big span{font-size:clamp(2.4rem,15vw,5rem);white-space:normal;top:calc(50vh - 1em)}}
+
+/* 9 · columnas en movimiento */
+.jg--parallax{display:grid;grid-template-columns:repeat(var(--jg-cols,3),minmax(0,1fr));gap:var(--jg-gap,56px);align-items:start}
+.jg-col{display:grid;gap:calc(var(--jg-gap,56px) * 1.15);will-change:transform}
+.jg-col[data-c="1"]{margin-top:calc(var(--jg-gap,56px) * 2.2)}
+.jg-col[data-c="2"]{margin-top:calc(var(--jg-gap,56px) * .8)}
+
+/* nueva animación: crecer al aparecer */
+.jg[data-anim=grow] .jg-item:not(.is-in){opacity:0;transform:scale(calc(1 - var(--jg-grow,.12)))}
+.jg[data-anim=grow] .jg-item{transform-origin:50% 60%}
+
+/* ===== visor: la foto viaja al centro con título y tira de miniaturas ===== */
+.jg-lock,.jg-lock body{overflow:hidden}
+.jg-v{position:fixed;inset:0;z-index:3000;display:grid;grid-template-rows:auto minmax(0,1fr) auto;color:var(--jg-v-fg,#fff)}
+.jg-v[hidden]{display:none}
+.jg-v__bg{position:absolute;inset:0;background:var(--jg-v-bg,#111);opacity:.985}
+.jg-v>*:not(.jg-v__bg){position:relative}
+.jg-v__top{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;padding:14px 20px 6px}
+.jg-v__back{justify-self:start;display:grid;place-items:center;min-width:56px;min-height:48px;border:0;background:none;color:inherit;cursor:pointer;transition:transform .3s}
+.jg-v__back:hover,.jg-v__back:focus-visible{transform:translateX(-4px)}
+.jg-v__title{margin:0;font-family:'Bodoni 72','Didot','Playfair Display',Georgia,'Times New Roman',serif;font-style:italic;font-weight:400;font-size:clamp(1.3rem,2.6vw,2.2rem);letter-spacing:.01em;text-align:center}
+.jg-v__count{justify-self:end;font-size:12px;letter-spacing:.2em;opacity:.7}
+.jg-v__stage{display:flex;align-items:center;justify-content:center;min-height:0;padding:6px 70px}
+.jg-v__fig{margin:0;display:flex;flex-direction:column;align-items:center;max-height:100%;min-height:0}
+.jg-v__img{display:block;max-width:min(100%,1600px);max-height:calc(100dvh - 190px);width:auto;height:auto;object-fit:contain;box-shadow:0 20px 60px rgba(0,0,0,.18)}
+.jg-v__cap{margin-top:10px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;opacity:.75;text-align:center}
+.jg-v__cap:empty{display:none}
+.jg-v__nav{position:absolute;top:50%;transform:translateY(-50%);width:56px;height:72px;border:0;background:none;color:inherit;font-size:46px;font-weight:100;line-height:1;cursor:pointer;opacity:.75;transition:opacity .3s,transform .3s}
+.jg-v__nav:hover,.jg-v__nav:focus-visible{opacity:1}
+.jg-v__nav--p{left:8px}.jg-v__nav--n{right:8px}
+.jg-v__strip{display:flex;gap:6px;justify-content:safe center;overflow-x:auto;padding:10px 20px 18px;scrollbar-width:none}
+.jg-v__strip::-webkit-scrollbar{display:none}
+.jg-v__strip button{flex:none;width:46px;height:46px;padding:0;border:0;background:none;cursor:pointer;opacity:.5;transition:opacity .3s,transform .3s}
+.jg-v__strip button:hover{opacity:.85}
+.jg-v__strip button.is-on{opacity:1;transform:translateY(-4px)}
+.jg-v__strip img{width:100%;height:100%;object-fit:cover}
+.jg-v.is-single .jg-v__nav,.jg-v.is-single .jg-v__strip{display:none}
+@media (max-width:640px){
+  .jg-v__top{padding:8px 8px 4px}
+  .jg-v__stage{padding:4px 6px}
+  .jg-v__img{max-height:calc(100dvh - 170px)}
+  .jg-v__nav{top:auto;bottom:-6px;transform:none;width:48px;height:48px;font-size:34px}
+  .jg-v__nav--p{left:4px}.jg-v__nav--n{right:4px}
+  .jg-v__strip{justify-content:flex-start;padding:8px 10px 14px}
+  .jg-v__strip button{width:44px;height:44px}
+}
+@media (prefers-reduced-motion:reduce){.jg-col{transform:none!important}.jg__head,.jg__big span{animation:none}}

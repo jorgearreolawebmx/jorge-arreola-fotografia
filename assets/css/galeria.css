@@ -159,3 +159,17 @@
   .jg-v__strip button{width:44px;height:44px}
 }
 @media (prefers-reduced-motion:reduce){.jg-col{transform:none!important}.jg__head,.jg__big span{animation:none}}
+
+/* ===== Nombres discretos: el protagonismo es de las fotografías ===== */
+.jg__head{margin-bottom:calc(var(--jg-pad-y,60px) * .5)}
+.jg__head h2{font-weight:300;font-size:clamp(.8rem,1.05vw,.95rem);letter-spacing:.34em;opacity:.8}
+.jg__head p{font-size:14px;max-width:620px;margin-left:auto;margin-right:auto}
+.jg__head::after{content:'';display:block;width:32px;height:1px;margin:16px auto 0;background:currentColor;opacity:.3}
+.jg__head--spaced h2{font-size:clamp(.85rem,1.2vw,1.05rem);letter-spacing:.42em}
+.jg__head--spaced::after{margin-left:0}
+.jg__big span{font-size:clamp(1.6rem,4.4vw,3.8rem);letter-spacing:.14em;font-weight:400;opacity:.5}
+@media (max-width:640px){.jg__big span{font-size:clamp(1.4rem,9vw,2.6rem)}}
+.jg-sec__title{font-weight:300;font-size:clamp(.85rem,1.2vw,1rem);letter-spacing:.32em;opacity:.85}
+.jg-card__name{margin-top:12px;font-size:12px;letter-spacing:.24em}
+.jg-card__n{font-size:11px;letter-spacing:.14em;opacity:.55}
+.jg-page__crumb{font-size:11px}

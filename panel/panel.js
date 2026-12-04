@@ -249,6 +249,10 @@
         <div class="actions"><button class="btn btn--accent" data-act="new-gallery">${icon.plus} Nueva galería</button></div></div>
       ${mustChange ? `<div class="notice notice--warn"><span>Sigues usando la contraseña inicial. Te recomendamos cambiarla.</span><button class="btn btn--sm" data-act="password">Cambiar contraseña</button></div>` : ''}
       <div id="drive-status" class="notice notice--warn"><span>Revisando la conexión con Google Drive…</span></div>
+      <section class="covercard" data-cover-card="inicio">${coverThumb('inicio')}
+        <div class="covercard__body"><span class="pfolio__eyebrow">Foto principal del sitio</span><h2>Portada de Inicio</h2>
+          <p>${coverState('inicio')} Ajusta qué parte de la foto se ve en computadora y en celular.</p>
+          <div class="actions"><button class="btn btn--accent" type="button" data-act="cover" data-key="inicio">${CROP} Encuadrar imagen</button></div></div></section>
       <div class="stats">
         <div class="stat"><b>${tree.categories.length}</b><span>Categorías</span></div>
         <div class="stat"><b>${gals.length}</b><span>Galerías</span></div>
@@ -288,6 +292,10 @@
           <button class="btn" data-act="rename-cat">${icon.edit} Renombrar</button>
           <button class="btn btn--danger" data-act="delete-cat">${icon.trash} Eliminar</button>
         </div></div>
+      <section class="covercard" data-cover-card="${esc(c.id)}">${coverThumb(c.id)}
+        <div class="covercard__body"><span class="pfolio__eyebrow">Foto principal de la página</span><h2>Portada de ${esc(c.name)}</h2>
+          <p>${coverState(c.id)} Ajusta qué parte de la foto se ve en computadora y en celular, o elige otra foto.</p>
+          <div class="actions"><button class="btn btn--accent" type="button" data-act="cover" data-key="${esc(c.id)}">${CROP} Encuadrar imagen</button></div></div></section>
       ${portfolioBlock(c)}
       ${c.sections.length ? `<h2 class="subhead">Secciones y subgalerías <small>Arrastra para cambiar el orden</small></h2><ul class="rows" data-sort="sec:${esc(c.id)}">${c.sections.map((s, i) => `
         <li class="rowi" data-drop="sec:${esc(s.id)}" data-sort-id="${esc(s.id)}"><span class="grip" aria-hidden="true">⠿</span>
@@ -383,7 +391,7 @@
     $('#pcount').textContent = photos.length ? `${plural(photos.length, 'foto', 'fotos')}${photos.length > 1 ? ' · arrastra una foto para cambiar el orden (en celular, mantén presionada)' : ''}` : 'Esta galería no tiene fotos todavía.';
     const one = selected.size === 1 ? photos.find(p => p.id === [...selected][0]) : null;
     $('#selbar').innerHTML = selected.size ? `<div class="selbar"><strong>${plural(selected.size, 'foto seleccionada', 'fotos seleccionadas')}</strong>
-      ${one ? `<button class="btn btn--sm" data-act="sel-cover">Usar como portada</button>` : ''}
+      ${one ? `<button class="btn btn--sm" data-act="sel-frame">${CROP} Encuadrar imagen</button><button class="btn btn--sm" data-act="sel-cover">Usar como portada</button>` : ''}
       <button class="btn btn--sm" data-act="sel-move">Mover a otra galería</button>
       <button class="btn btn--sm btn--danger" data-act="sel-delete">Eliminar</button>
       <button class="btn btn--sm" data-act="sel-clear">Cancelar</button></div>` : '';
@@ -409,6 +417,8 @@
         case 'new-section': return newSection(r.id);
         case 'rename-cat': return renameCategory(r.id);
         case 'delete-cat': return deleteCategory(r.id);
+        case 'cover': return coverEditor(b.dataset.key);
+        case 'sel-frame': return editPhoto([...selected][0]);
         case 'open-portfolio': {
           e.preventDefault();
           const res = await api('POST', `admin/categories/${encodeURIComponent(r.id)}/portfolio`);
@@ -1000,6 +1010,125 @@
     if (!res) return;
     toast('Diseño guardado: así se ve ya en el sitio.', 'ok');
     await loadTree(); viewGallery(g.id, renderSeq);
+  }
+
+  /* ================================================================ encuadre de portadas */
+  /* Las fotos grandes de Inicio y de cada categoría: posición (x, y en %) y acercamiento.
+     El sitio usa exactamente el mismo cálculo, así que la vista previa es lo que se verá. */
+  const CROP = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 2v14a2 2 0 0 0 2 2h14M2 6h14a2 2 0 0 1 2 2v14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
+  const COVER_DEFAULT = { inicio: { x: 65, y: 4 }, fifteen: { x: 50, y: 22 }, wedding: { x: 40, y: 4 } };
+  function originalCover(key) {
+    const pos = COVER_DEFAULT[key] || { x: 50, y: 0 };
+    if (key === 'inicio') return { src: '../assets/img/hero-main-wedding.jpg', ...pos };
+    return { src: KNOWN_CATS.includes(key) ? `../assets/img/covers/${key}.jpg` : '', ...pos };
+  }
+  function coverOf(key) {
+    const o = originalCover(key), cv = tree.covers?.[key];
+    return { src: cv?.src || o.src, x: cv?.x ?? o.x, y: cv?.y ?? o.y, zoom: cv?.zoom ?? 1, custom: !!cv, own: !!cv?.src };
+  }
+  const coverThumb = key => { const c = coverOf(key); return `<button class="covercard__img" type="button" data-act="cover" data-key="${esc(key)}" aria-label="Encuadrar imagen" ${c.src ? `style="background-image:url('${esc(c.src)}');background-position:${c.x}% ${c.y}%;background-size:${Math.round(c.zoom * 100)}% auto"` : ''}>${c.src ? '' : '<span>Sin portada<br>Elige una foto</span>'}</button>`; };
+  const coverState = key => { const c = coverOf(key); return !c.src ? 'Esta página todavía no tiene foto de portada.' : c.custom ? `Encuadre personalizado${c.zoom > 1 ? ` · acercamiento ${c.zoom.toFixed(2)}×` : ''}${c.own ? ' · foto elegida en el panel' : ''}.` : 'Encuadre original.'; };
+  const absUrl = u => new URL(u, new URL('../', location.href)).href;
+
+  async function coverEditor(key) {
+    const isHome = key === 'inicio', cat = isHome ? null : find.cat(key);
+    if (!isHome && !cat) return toast('Esta categoría ya no existe.', 'err');
+    const orig = originalCover(key), now = coverOf(key);
+    const st = { x: now.x, y: now.y, zoom: now.zoom, src: tree.covers?.[key]?.src || '' };
+    let nat = null, d = null;
+    const ac = new AbortController(); /* el diálogo se reutiliza: al cerrar se quitan estos eventos */
+    const cur = () => st.src || orig.src;
+    const title = isHome ? 'Jorge Arreola' : cat.name + '.';
+    const frame = (cls, label, ratio) => `<figure class="cz__f ${cls}"><figcaption>${label}</figcaption>
+      <div class="cz__frame" data-frame style="aspect-ratio:${ratio}"><div class="cz__bg"></div><span class="cz__title">${esc(title)}</span><span class="cz__empty">Elige una foto</span></div></figure>`;
+    const body = `<div class="cz">
+      <div class="cz__frames">${frame('cz__f--d', 'Así se ve en computadora', isHome ? '16/9' : '16/7')}${frame('cz__f--m', 'En celular', isHome ? '390/844' : '390/600')}</div>
+      <p class="cz__hint">Arrastra la foto dentro de cualquiera de los dos recuadros para moverla. Usa el acercamiento para recortar más.</p>
+      <div class="cz__ctl">
+        <label class="dz-f"><span>Acercamiento <output data-o="zoom"></output></span><input type="range" data-k="zoom" min="1" max="3" step="0.01"></label>
+        <label class="dz-f"><span>Mover a los lados <output data-o="x"></output></span><input type="range" data-k="x" min="0" max="100" step="0.5"></label>
+        <label class="dz-f"><span>Mover arriba / abajo <output data-o="y"></output></span><input type="range" data-k="y" min="0" max="100" step="0.5"></label>
+      </div>
+      <div class="actions cz__acts">
+        <button class="btn btn--sm" type="button" data-c="center">Centrar</button>
+        ${orig.src ? '<button class="btn btn--sm" type="button" data-c="orig">Volver a la foto y encuadre originales</button>' : ''}
+        <button class="btn btn--sm" type="button" data-c="pick">Cambiar foto…</button>
+      </div>
+      <div class="cz__pick" hidden></div></div>`;
+    const draw = () => {
+      if (!d) return;
+      const src = cur();
+      $$('[data-frame]', d).forEach(fr => {
+        const bg = $('.cz__bg', fr);
+        fr.classList.toggle('is-empty', !src);
+        bg.style.backgroundImage = src ? `url("${src.replace(/"/g, '%22')}")` : 'none';
+        bg.style.backgroundPosition = `${st.x}% ${st.y}%`;
+        if (nat) { const k = Math.max(fr.clientWidth / nat.w, fr.clientHeight / nat.h) * st.zoom; bg.style.backgroundSize = `${Math.ceil(nat.w * k)}px ${Math.ceil(nat.h * k)}px`; }
+        else bg.style.backgroundSize = 'cover';
+      });
+      $$('[data-k]', d).forEach(i => { i.value = st[i.dataset.k]; });
+      $('[data-o=zoom]', d).textContent = st.zoom.toFixed(2) + '×';
+      $('[data-o=x]', d).textContent = Math.round(st.x) + ' %';
+      $('[data-o=y]', d).textContent = Math.round(st.y) + ' %';
+    };
+    const loadNat = () => { nat = null; draw(); const src = cur(); if (!src) return; const im = new Image(); im.referrerPolicy = 'no-referrer'; im.onload = () => { if (cur() === src) { nat = { w: im.naturalWidth, h: im.naturalHeight }; draw(); } }; im.src = src; };
+    async function showPicker() {
+      if (!d) return;
+      const box = $('.cz__pick', d); box.hidden = false;
+      box.innerHTML = '<p class="muted">Cargando fotos…</p>';
+      const gals = isHome ? allGalleries() : cat.sections.flatMap(s => s.galleries);
+      const list = [];
+      for (const g of gals.filter(g => g.photo_count)) {
+        try { const r = await api('GET', 'admin/galleries/' + encodeURIComponent(g.id)); r.photos.forEach(ph => list.push({ ...ph, gname: g.name })); } catch (e) { fail(e); }
+        if (list.length >= 120) break;
+      }
+      if (!d || !box.isConnected) return;
+      box.innerHTML = list.length ? `<p class="cz__pickh">Elige la foto de portada (${isHome ? 'de cualquier galería' : 'de las galerías de ' + esc(cat.name)}):</p>
+        <div class="cz__grid">${list.map(ph => `<button type="button" data-src="${esc(absUrl(ph.src_large || ph.src))}" title="${esc(ph.gname + ' · ' + (ph.filename || ''))}"><img src="${esc(ph.thumb)}" alt="${esc(ph.alt || ph.filename || 'Foto')}" loading="lazy" referrerpolicy="no-referrer"></button>`).join('')}</div>`
+        : `<p class="muted">${isHome ? 'Todavía no hay fotos en las galerías.' : 'Esta categoría todavía no tiene fotos: súbelas a su Portafolio y vuelve aquí.'}</p>`;
+    }
+    const res = await openDialog({
+      title: 'Encuadrar imagen · ' + (isHome ? 'Portada de Inicio' : 'Portada de ' + cat.name), wide: true, submit: 'Guardar encuadre',
+      body,
+      onOpen: dlg => {
+        d = dlg; d.classList.add('dlg--design');
+        d.addEventListener('input', e => { const k = e.target.dataset.k; if (!k) return; st[k] = Number(e.target.value); draw(); }, { signal: ac.signal });
+        d.addEventListener('click', e => {
+          const c = e.target.closest('[data-c]')?.dataset.c;
+          if (c === 'center') { st.x = 50; st.y = 50; draw(); }
+          if (c === 'orig') { st.src = ''; st.x = orig.x; st.y = orig.y; st.zoom = 1; loadNat(); }
+          if (c === 'pick') showPicker();
+          const pick = e.target.closest('.cz__grid [data-src]');
+          if (pick) { st.src = pick.dataset.src; st.x = 50; st.y = 50; st.zoom = 1; $$('.cz__grid button', d).forEach(b => b.classList.toggle('is-on', b === pick)); loadNat(); $('.cz__frames', d).scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+        }, { signal: ac.signal });
+        /* mover arrastrando dentro de la vista previa (mouse y táctil) */
+        $$('[data-frame]', d).forEach(fr => {
+          let start = null;
+          fr.addEventListener('pointerdown', e => { if (!nat) return; e.preventDefault(); try { fr.setPointerCapture(e.pointerId); } catch {} start = { px: e.clientX, py: e.clientY, x: st.x, y: st.y }; fr.classList.add('is-grabbing'); });
+          fr.addEventListener('pointermove', e => {
+            if (!start) return;
+            const k = Math.max(fr.clientWidth / nat.w, fr.clientHeight / nat.h) * st.zoom;
+            const rx = nat.w * k - fr.clientWidth, ry = nat.h * k - fr.clientHeight;
+            if (rx > 1) st.x = Math.min(100, Math.max(0, start.x - (e.clientX - start.px) / rx * 100));
+            if (ry > 1) st.y = Math.min(100, Math.max(0, start.y - (e.clientY - start.py) / ry * 100));
+            draw();
+          });
+          const end = () => { start = null; fr.classList.remove('is-grabbing'); };
+          fr.addEventListener('pointerup', end); fr.addEventListener('pointercancel', end);
+        });
+        if ('ResizeObserver' in window) { const ro = new ResizeObserver(draw); ro.observe($('.cz__frames', d)); ac.signal.addEventListener('abort', () => ro.disconnect()); }
+        loadNat();
+      },
+      onSubmit: async () => {
+        if (!cur()) throw new Error('Elige primero una foto para la portada.');
+        return api('PUT', 'admin/covers/' + encodeURIComponent(key), { x: st.x, y: st.y, zoom: st.zoom, ...(st.src ? { src: st.src } : {}) });
+      }
+    });
+    ac.abort(); d = null;
+    if (!res) return;
+    tree.covers = res.covers;
+    toast('Encuadre guardado: así se verá la portada en el sitio (puede tardar unos segundos en actualizarse).', 'ok');
+    render();
   }
 
   /* ================================================================ ordenar arrastrando */

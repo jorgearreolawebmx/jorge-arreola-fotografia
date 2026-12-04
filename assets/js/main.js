@@ -167,7 +167,16 @@
     dispatchEvent(new Event('scroll'));
   });
 
-  /* ---------- Invitaciones digitales (sitio independiente: aquí solo hay enlaces) ---------- */
+  /* ---------- Invitaciones digitales: solo en Inicio (el sitio de Invita Xalapa no se modifica) ---------- */
+  /* Tres teléfonos derechos con las invitaciones reales dentro (iframe). La del centro se carga primero
+     y las de los lados después, para no descargar las tres páginas a la vez. */
+  const INVITES = [
+    { url: 'https://jorgearreolawebmx.github.io/abril-ricardo-nuestra-boda-invitacion-/', kind: 'Boda', name: 'Abril & Ricardo' },
+    { url: 'https://jorgearreolawebmx.github.io/Invitaci-n-Nicole-Mis-VX-A-os/', kind: 'XV años', name: 'Nicole' },
+    { url: 'https://jorgearreolawebmx.github.io/Allison-xv-a-os-invitaci-n-/', kind: 'XV años', name: 'Allison' }
+  ];
+  const IX_W = 390; /* ancho de pantalla de celular con el que se dibuja cada invitación */
+  const ico = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   function invitaSection() {
     const s = document.createElement('section');
     s.className = 'invita';
@@ -175,24 +184,163 @@
     s.innerHTML = `<div class="invita__in">
       <div class="invita__text reveal">
         <p class="invita__eyebrow">Nuevo servicio · Invita Xalapa</p>
-        <h2 id="invita-title">¿Necesitas una invitación digital para tu evento?</h2>
+        <h2 id="invita-title">¿Necesitas una invitación digital para <em>tu evento</em>?</h2>
         <p>Creamos invitaciones digitales interactivas y personalizadas para bodas, XV años, cumpleaños, bautizos y todo tipo de celebraciones.</p>
         <p class="invita__lead">Sorprende a tus invitados desde el primer momento con una invitación diseñada especialmente para tu evento.</p>
-        <a class="invita__btn" href="${INVITA.url}" target="_blank" rel="noopener">Conoce nuestras invitaciones<span aria-hidden="true">↗</span></a>
+        <ul class="invita__feats">
+          <li>${ico('M8 2.5h8a1.5 1.5 0 0 1 1.5 1.5v16a1.5 1.5 0 0 1-1.5 1.5H8A1.5 1.5 0 0 1 6.5 20V4A1.5 1.5 0 0 1 8 2.5zM11 18.5h2')}Interactiva</li>
+          <li>${ico('M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4')}Personalizada</li>
+          <li>${ico('M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z')}Música y animaciones</li>
+          <li>${ico('M12 20s-7.5-4.6-7.5-10A4.2 4.2 0 0 1 12 7.6 4.2 4.2 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z')}Diseño elegante</li>
+        </ul>
+        <div class="invita__btns">
+          <a class="invita__btn" href="${INVITA.url}" target="_blank" rel="noopener">Conoce nuestras invitaciones<span aria-hidden="true">→</span></a>
+          <button class="invita__try" type="button" data-try><span aria-hidden="true">▶</span> Probar invitación</button>
+        </div>
       </div>
-      <a class="invita__phone reveal" href="${INVITA.url}" target="_blank" rel="noopener" aria-label="Ver invitaciones digitales de Invita Xalapa">
-        <span class="invita__screen"><img src="${p('assets/img/invitaxalapa.jpg')}" alt="Invita Xalapa · Invitaciones digitales" width="800" height="800" loading="lazy">
-          <span class="invita__card"><b>¡Estás invitado!</b><span>Confirma tu asistencia</span><i>Ver ubicación · Cuenta regresiva</i></span></span>
-      </a></div>`;
+      <div class="ix reveal" role="region" aria-roledescription="carrusel" aria-label="Invitaciones de ejemplo">
+        <div class="ix__stage">${INVITES.map((v, i) => `
+          <div class="ix__phone" data-i="${i}">
+            <div class="ix__screen"><span class="ix__load">Cargando invitación…</span>
+              <iframe title="Invitación de ${esc(v.kind)}: ${esc(v.name)}" data-src="${v.url}" tabindex="-1" scrolling="no" referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
+            <button class="ix__hit" type="button" data-pick="${i}"></button>
+          </div>`).join('')}</div>
+        <button class="ix__nav ix__nav--p" type="button" data-step="-1" aria-label="Invitación anterior">${ico('M15 5l-7 7 7 7')}</button>
+        <button class="ix__nav ix__nav--n" type="button" data-step="1" aria-label="Invitación siguiente">${ico('M9 5l7 7-7 7')}</button>
+        <div class="ix__foot">
+          <div class="ix__dots">${INVITES.map((v, i) => `<button type="button" data-pick="${i}" aria-label="Ver invitación ${esc(v.kind)} ${esc(v.name)}"></button>`).join('')}</div>
+          <p class="ix__cap" aria-live="polite"></p>
+        </div>
+      </div></div>`;
     return s;
   }
-  const invitaSpot = home ? $('#video') : ($('main .band') || null);
+
+  function invitaCarousel(sec) {
+    const box = $('.ix', sec), stage = $('.ix__stage', box), phones = $$('.ix__phone', box), dots = $$('.ix__dots button', box), cap = $('.ix__cap', box);
+    const n = phones.length;
+    let cur = 0, started = false;
+    const fit = () => { const sc = $('.ix__screen', box); if (sc.clientWidth) stage.style.setProperty('--ix-k', (sc.clientWidth / IX_W).toFixed(4)); };
+    if ('ResizeObserver' in window) new ResizeObserver(fit).observe($('.ix__screen', box)); else addEventListener('resize', fit);
+    fit();
+    const load = i => {
+      const f = $('iframe', phones[i]);
+      if (!f.getAttribute('src')) { f.addEventListener('load', () => phones[i].classList.add('is-loaded'), { once: true }); f.src = f.dataset.src; }
+      return f;
+    };
+    function show(i) {
+      cur = (i + n) % n;
+      phones.forEach((ph, j) => {
+        let d = (j - cur + n) % n; if (d > n / 2) d -= n;
+        ph.dataset.slot = d;
+        const v = INVITES[j], hit = $('.ix__hit', ph);
+        hit.setAttribute('aria-label', d ? `Mostrar al centro la invitación ${v.kind} ${v.name}` : `Probar la invitación ${v.kind} ${v.name}`);
+      });
+      dots.forEach((b, j) => b.setAttribute('aria-current', j === cur ? 'true' : 'false'));
+      cap.innerHTML = `<b>${esc(INVITES[cur].kind)}</b> · ${esc(INVITES[cur].name)}`;
+      if (started) load(cur);
+    }
+    function start() {
+      if (started) return; started = true;
+      const first = load(cur);
+      const rest = () => phones.forEach((ph, j) => { if (j !== cur) setTimeout(() => load(j), 900 * (1 + Math.abs(Number(ph.dataset.slot)))); });
+      let done = false; const once = () => { if (!done) { done = true; rest(); } };
+      first.addEventListener('load', once, { once: true }); setTimeout(once, 6000);
+    }
+    show(0);
+    if ('IntersectionObserver' in window) {
+      const io3 = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { start(); io3.disconnect(); } }, { rootMargin: '400px 0px' });
+      io3.observe(box);
+    } else start();
+
+    let swipe = null, swiped = 0;
+    stage.addEventListener('pointerdown', e => { swipe = { x: e.clientX, y: e.clientY }; });
+    stage.addEventListener('pointerup', e => {
+      if (!swipe) return; const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y; swipe = null;
+      if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.3) { swiped = Date.now(); show(cur + (dx < 0 ? 1 : -1)); }
+    });
+    stage.addEventListener('pointercancel', () => { swipe = null; });
+    box.addEventListener('click', e => {
+      if (Date.now() - swiped < 400) return;
+      const st = e.target.closest('[data-step]'); if (st) return show(cur + Number(st.dataset.step));
+      const pk = e.target.closest('[data-pick]'); if (!pk) return;
+      const i = Number(pk.dataset.pick);
+      if (pk.classList.contains('ix__hit') && i === cur) return openInvite(cur);
+      show(i);
+    });
+    box.addEventListener('keydown', e => {
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); show(cur + (e.key === 'ArrowRight' ? 1 : -1)); $(`.ix__phone[data-slot="0"] .ix__hit`, box)?.focus({ preventScroll: true }); }
+    });
+    $('[data-try]', sec).addEventListener('click', () => openInvite(cur));
+  }
+
+  /* Probar una invitación completa: sobres, música, animaciones y secciones funcionan dentro del visor */
+  let inviteDlg = null;
+  function openInvite(i) {
+    const v = INVITES[i];
+    if (!inviteDlg) {
+      inviteDlg = document.createElement('dialog');
+      inviteDlg.className = 'ixt';
+      inviteDlg.setAttribute('aria-labelledby', 'ixt-title');
+      inviteDlg.innerHTML = `<div class="ixt__bar"><p class="ixt__title" id="ixt-title"></p>
+        <a class="ixt__open" target="_blank" rel="noopener">Abrir en pestaña nueva <span aria-hidden="true">↗</span></a>
+        <button class="ixt__close" type="button" aria-label="Cerrar invitación">${ico('M6 6l12 12M18 6L6 18')}</button></div>
+        <div class="ixt__body"><div class="ixt__phone"><iframe title="Invitación" allow="autoplay; fullscreen; clipboard-write" referrerpolicy="strict-origin-when-cross-origin"></iframe></div></div>`;
+      document.body.append(inviteDlg);
+      /* al cerrar se descarga la invitación para que su música se detenga */
+      const cleanup = () => { const f = $('iframe', inviteDlg); if (f.getAttribute('src') !== 'about:blank') f.src = 'about:blank'; document.documentElement.classList.remove('ixt-lock'); };
+      const close = () => { if (inviteDlg.open) inviteDlg.close(); cleanup(); };
+      $('.ixt__close', inviteDlg).addEventListener('click', close);
+      inviteDlg.addEventListener('click', e => { if (e.target === inviteDlg || e.target.classList.contains('ixt__body')) close(); });
+      inviteDlg.addEventListener('cancel', e => { e.preventDefault(); close(); });
+      inviteDlg.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); close(); } });
+      inviteDlg.addEventListener('close', cleanup);
+    }
+    $('.ixt__title', inviteDlg).innerHTML = `<b>${esc(v.kind)}</b> · ${esc(v.name)}`;
+    $('.ixt__open', inviteDlg).href = v.url;
+    $('iframe', inviteDlg).title = `Invitación de ${v.kind}: ${v.name}`;
+    $('iframe', inviteDlg).src = v.url;
+    document.documentElement.classList.add('ixt-lock');
+    if (typeof inviteDlg.showModal === 'function') inviteDlg.showModal(); else { window.open(v.url, '_blank', 'noopener'); }
+  }
+
+  const invitaSpot = home ? $('#video') : null; /* la publicidad de Invita Xalapa solo va en Inicio */
   if (invitaSpot) {
+    const font = document.createElement('link');
+    font.rel = 'stylesheet'; font.href = 'https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;1,500&display=swap';
+    document.head.append(font);
     const sec = invitaSection();
-    if (home) invitaSpot.after(sec); else invitaSpot.before(sec);
-    const io2 = 'IntersectionObserver' in window && !reduce ? new IntersectionObserver(es => es.forEach(x => { if (x.isIntersecting) { x.target.classList.add('is-in'); io2.unobserve(x.target); } }), { threshold: .2 }) : null;
+    invitaSpot.after(sec);
+    invitaCarousel(sec);
+    const io2 = 'IntersectionObserver' in window && !reduce ? new IntersectionObserver(es => es.forEach(x => { if (x.isIntersecting) { x.target.classList.add('is-in'); io2.unobserve(x.target); } }), { threshold: .15 }) : null;
     $$('.reveal', sec).forEach(n => (io2 ? io2.observe(n) : n.classList.add('is-in')));
   }
+
+  /* ---------- Encuadre de las portadas (se ajusta desde el panel: posición y acercamiento) ---------- */
+  const framedCovers = [];
+  function sizeCover(f) {
+    const r = f.el.getBoundingClientRect(); if (!r.width || !r.height || !f.w) return;
+    const k = Math.max(r.width / f.w, r.height / f.h) * (f.c.zoom || 1);
+    f.el.style.backgroundSize = `${Math.ceil(f.w * k)}px ${Math.ceil(f.h * k)}px`;
+  }
+  function frameCover(el, c) {
+    if (!el || !c) return;
+    if (c.src) el.style.backgroundImage = `url("${String(c.src).replace(/["\\]/g, '')}")`;
+    el.style.backgroundPosition = `${c.x ?? 50}% ${c.y ?? 50}%`;
+    const url = (/url\(["']?([^"')]+)["']?\)/.exec(el.style.backgroundImage) || [])[1];
+    if (!url || !(Number(c.zoom) > 1)) return;
+    const img = new Image();
+    img.onload = () => { const f = { el, c, w: img.naturalWidth, h: img.naturalHeight }; framedCovers.push(f); sizeCover(f); };
+    img.src = url;
+  }
+  let coverTimer = 0;
+  addEventListener('resize', () => { clearTimeout(coverTimer); coverTimer = setTimeout(() => framedCovers.forEach(sizeCover), 120); }, { passive: true });
+  const coverKeyOf = el => (/covers\/([a-z0-9-]+)\.(?:jpe?g|png|webp)/i.exec(el.style.backgroundImage || '') || [])[1] || null;
+  siteData.then(site => {
+    const cv = site?.covers || {};
+    if (!Object.keys(cv).length) return;
+    scrollPanels.forEach(sec => { const key = sec.id === 'inicio' ? 'inicio' : (sec.dataset.coverCategory || sec.id); if (cv[key]) frameCover(scrollMedia.get(sec) || sec, cv[key]); });
+    $$('.phero').forEach(el => { const key = coverKeyOf(el); if (key && cv[key]) frameCover(el, cv[key]); });
+  });
 
   function staticGallery(gal) {
     const items = (S.galleries[gal.dataset.gallery] || []).map(i => ({ ...i, src: p(i.src) }));
@@ -251,6 +399,12 @@
       if (!cat) { $('[data-category-title]').textContent = 'Categoría no encontrada'; catHost.innerHTML = '<p class="jg-msg">Esta categoría no existe o cambió de nombre. <a class="link" href="' + p('index.html') + '">Volver al inicio</a></p>'; return; }
       document.title = S.brand + ' · ' + cat.name;
       $('[data-category-title]').textContent = cat.name + '.';
+      const cover = site.covers?.[cat.id];
+      if (cover?.src) {
+        const head = $('.cat-head'), hero = document.createElement('section');
+        hero.className = 'phero'; hero.innerHTML = `<div class="phero__in"><h1>${esc(cat.name)}.</h1></div>`;
+        head.replaceWith(hero); frameCover(hero, cover);
+      }
       catHost.dataset.gallery = 'none';
       return panelGalleries(catHost, cat.id);
     }).catch(() => { catHost.innerHTML = '<p class="jg-msg">No se pudo cargar esta categoría. Revisa tu conexión e inténtalo de nuevo.</p>'; });

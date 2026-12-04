@@ -253,6 +253,10 @@
         <div class="covercard__body"><span class="pfolio__eyebrow">Foto principal del sitio</span><h2>Portada de Inicio</h2>
           <p>${coverState('inicio')} Ajusta qué parte de la foto se ve en computadora y en celular.</p>
           <div class="actions"><button class="btn btn--accent" type="button" data-act="cover" data-key="inicio">${CROP} Encuadrar imagen</button></div></div></section>
+      <section class="card covers-all"><div class="card__row"><h2 style="margin:0">Portadas de cada página</h2></div>
+        <p class="vhead__sub" style="margin:6px 0 14px">La foto grande con el nombre de la categoría (por ejemplo «MATERNITY»). Toca una para encuadrarla o cambiarla.</p>
+        <div class="covers-all__grid">${tree.categories.map(c => `<div class="covers-all__item">${coverThumb(c.id)}
+          <div class="covers-all__meta"><strong>${esc(c.name)}</strong><button class="btn btn--sm" type="button" data-act="cover" data-key="${esc(c.id)}">${CROP} Encuadrar</button></div></div>`).join('')}</div></section>
       <div class="stats">
         <div class="stat"><b>${tree.categories.length}</b><span>Categorías</span></div>
         <div class="stat"><b>${gals.length}</b><span>Galerías</span></div>

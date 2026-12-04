@@ -133,8 +133,8 @@
   let galleryLib = null;
   const loadGalleryLib = () => galleryLib || (galleryLib = new Promise((ok, fail) => {
     if (window.JAGallery) return ok();
-    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = p('assets/css/galeria.css'); document.head.append(css);
-    const js = document.createElement('script'); js.src = p('assets/js/galeria.js'); js.onload = () => ok(); js.onerror = fail; document.head.append(js);
+    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = p('assets/css/galeria.css?v=8'); document.head.append(css);
+    const js = document.createElement('script'); js.src = p('assets/js/galeria.js?v=8'); js.onload = () => ok(); js.onerror = fail; document.head.append(js);
   }));
   const getJson = async (path, ms = 9000) => {
     const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms);

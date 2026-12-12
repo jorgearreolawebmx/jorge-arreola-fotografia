@@ -344,7 +344,7 @@ html.cz-lock{overflow:hidden}
   .cz-top .cz-head .cz-eyebrow{grid-column:1/-1}
   .cz-top .cz-head .cz-lead{margin:0 0 10px!important}
   .cz-top .cz-display--xl{font-size:clamp(56px,6vw,88px)}
-  .cz-pkgs{grid-template-columns:repeat(auto-fit,minmax(280px,1fr));align-items:stretch}
+  .cz-pkgs{grid-template-columns:repeat(auto-fit,minmax(232px,1fr));align-items:stretch;gap:16px}
   .cz-pkgs .cz-elite{grid-column:auto;grid-template-columns:1fr;transform:translateY(-14px);box-shadow:0 30px 60px rgba(21,21,21,.25)}
   .cz-pkgs .cz-elite__img{aspect-ratio:16/9;min-height:0}
   .cz-pkgs .cz-elite__copy{padding:22px 22px 24px;display:flex;flex-direction:column}
@@ -360,3 +360,11 @@ html.cz-lock{overflow:hidden}
   .cz-pd__img{position:sticky;top:0;aspect-ratio:4/5}
   .cz-bar{display:none!important}
 }
+
+/* acciones de la tarjeta: Ver detalles + Elegir */
+.cz-pkg__acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:auto}
+.cz-pkg__acts .cz-btn{padding:0 10px;min-height:48px;font-size:11px;letter-spacing:1.4px;white-space:nowrap}
+.cz .cz-btn--dark{color:#fff}.cz .cz-btn--gold{color:var(--ink)}.cz .cz-btn--wa{color:#fff}
+.cz-btn--light{color:#EDE8E1;border-color:rgba(255,255,255,.4)}
+.cz-btn--light:hover{color:var(--ink)}
+.cz-elite .cz-pkg__acts{margin-top:auto}

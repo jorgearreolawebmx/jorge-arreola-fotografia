@@ -8,13 +8,14 @@ window.JAEngine = (() => {
 //
 // Reglas:
 //  · Lo incluido en un paquete no se vuelve a cobrar: solo se cobra la diferencia de cantidad.
+//  · Eventos pequeños y XV: tarifa mínima por un bloque de horas (cat.base) + hora adicional, por media hora.
 //  · En fotografía + video las horas son compartidas (se usa la tarifa conjunta).
 //  · Horas adicionales = máx(0, solicitadas − incluidas) × tarifa por hora del tipo de cobertura.
 //  · Cámaras adicionales = máx(0, solicitadas − incluidas) × precio por cámara (+ operador si se configura así).
 //  · Un precio vacío nunca se inventa: el concepto queda «Por confirmar» y no se suma.
 //  · Una cotización no aparta la fecha.
 
-const ENGINE_VERSION = 3;
+const ENGINE_VERSION = 4;
 
 const num = v => typeof v === 'number' && Number.isFinite(v);
 const clampInt = (v, min, max) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : min; };
@@ -41,6 +42,15 @@ function serviceCost(s, q) {
 
 /** Tarifa de cobertura para h horas. Usa la tabla; si faltan horas al final y hay tarifa por hora extra, la extiende. */
 function coverageRate(cat, type, h) {
+  const extraH = cat.extra_hour && cat.extra_hour[type];
+  const b = cat.base && cat.base[type];
+  if (b && num(b.price) && num(b.hours)) {
+    // Tarifa mínima (p. ej. 1.5 horas por $1,500) más la hora adicional, proporcional por media hora.
+    if (h < b.hours) return null;
+    if (h === b.hours) return b.price;
+    return num(extraH) ? Math.round(b.price + (h - b.hours) * extraH) : null;
+  }
+  if (!Number.isInteger(h)) return null;
   const t = (cat.rates && cat.rates[type]) || [];
   if (num(t[h - 1])) return t[h - 1];
   let last = -1;
@@ -127,7 +137,8 @@ function computeQuote(K, sel) {
   } else {
     type = ['photo', 'video', 'combo'].includes(cov.type) ? cov.type : 'photo';
     const H = cat.hours || { min: 1, max: 12 };
-    hours = clampInt(cov.hours || H.default || H.min, H.min || 1, Math.max(H.max || 12, 24));
+    const hv = Math.round(Number(cov.hours || H.default || H.min) * 2) / 2;
+    hours = Math.min(Math.max(H.max || 12, 1), Math.max(H.min || 1, Number.isFinite(hv) ? hv : (H.min || 1)));
     out.title = mode === 'hours' ? 'Cobertura por horas' : 'Paquete a la medida';
     const r = coverageRate(cat, type, hours);
     line('coverage', `${COVERAGE_LABEL[type]} · ${hours} ${hours === 1 ? 'hora' : 'horas'}${type === 'combo' ? ' compartidas' : ''}`, r, { qty: hours });

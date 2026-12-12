@@ -1,6 +1,6 @@
 /* Cotizador de precios y paquetes — Jorge Arreola Fotografía.
-   Recorrido principal: ver paquetes y precios → «Elegir paquete» (desglose) → «Contratar este paquete»
-   → personalizar en tres grupos (Cobertura, Complementos, Entrega) → solicitar la cotización.
+   Recorrido principal: ver paquetes y precios → «Ver detalles» (desglose) o «Elegir»
+   → personalizar en tres grupos (Cobertura, Servicios adicionales, Entrega) → solicitar la cotización.
    Debajo de los paquetes, y con menos peso: construir desde cero o cotizar solo por horas.
    El catálogo llega de la API del panel (respaldo: assets/js/cotizador-data.js) y todas las cuentas las hace
    el motor compartido (assets/js/cotizador-engine.js), el mismo que usa el servidor al guardar. */
@@ -29,8 +29,8 @@
   const COV = { photo: 'Fotografía', video: 'Video', combo: 'Foto + video' };
   /* Los tres grupos de personalización. */
   const GROUPS = {
-    cobertura: { title: 'Cobertura', sub: 'Horas adicionales, cámaras y personal', svc: ['personal'] },
-    complementos: { title: 'Complementos', sub: 'Sesiones, drone, video y otros servicios', svc: ['sesiones', 'fotografia', 'edicion', 'adicionales'] },
+    cobertura: { title: 'Cobertura', sub: 'Horas, cámaras y personal adicional', svc: ['personal'] },
+    complementos: { title: 'Servicios adicionales', sub: 'Sesiones, drone, video y otros servicios', svc: ['sesiones', 'fotografia', 'edicion', 'adicionales'] },
     entrega: { title: 'Entrega', sub: 'Impresiones, ampliaciones, álbumes, USB y disco duro', svc: ['entregas'] }
   };
 
@@ -60,7 +60,13 @@
   const curPkg = () => st.mode === 'package' ? K.packages.find(p => p.id === st.pkg) : null;
   const pkgItem = id => { const p = curPkg(); return p ? p.items.find(i => i.service === id) : null; };
   const includedQty = id => { const it = pkgItem(id); return it && !(it.mode === 'optional' && st.removed.has(id)) ? it.qty : 0; };
-  const rateKnown = c => ['photo', 'video', 'combo'].some(k => (c.rates[k] || []).some(v => typeof v === 'number'));
+  const hasBase = (c, k) => !!(c.base && c.base[k] && typeof c.base[k].price === 'number' && typeof c.base[k].hours === 'number');
+  const typeKnown = (c, k) => hasBase(c, k) || (c.rates[k] || []).some(v => typeof v === 'number');
+  const rateKnown = c => ['photo', 'video', 'combo'].some(k => typeKnown(c, k));
+  const minHours = (c, k) => (hasBase(c, k) ? c.base[k].hours : c.hours.min);
+  const hrsText = h => String(h);
+  /** Duraciones posibles para un tipo de cobertura: desde la mínima, de hora en hora. */
+  const hourList = (c, k) => { const out = []; for (let h = minHours(c, k); h <= c.hours.max && out.length < 9; h += 1) out.push(h); return out; };
 
   function selection() {
     return {
@@ -79,7 +85,8 @@
   function startCustom(mode) {
     const c = cat();
     st.mode = mode; st.pkg = ''; st.promo = ''; st.items = {}; st.removed.clear(); st.swaps = {};
-    st.cov = { type: 'photo', hours: c.hours.default, photo_cams: 1, video_cams: 0, extra_hours: 0 };
+    const t0 = ['photo', 'combo', 'video'].find(k => typeKnown(c, k)) || 'photo';
+    st.cov = { type: t0, hours: Math.max(minHours(c, t0), c.hours.default), photo_cams: t0 === 'video' ? 0 : 1, video_cams: t0 === 'photo' ? 0 : 1, extra_hours: 0 };
     st.focus = c.focus[0] || '';
   }
 
@@ -130,8 +137,17 @@
   }
 
   /* ---------------------------------------------------------------- paquetes */
-  const highlights = p => [p.coverage.label || (p.coverage.hours ? `${p.coverage.hours} horas de ${E.COVERAGE_LABEL[p.coverage.type].toLowerCase()}` : E.COVERAGE_LABEL[p.coverage.type]),
-    ...p.items.map(i => { const s = svc(i.service); return s ? (s.pricing.type === 'block' ? `${i.qty} ${s.name.toLowerCase()}` : s.name) : ''; }), ...p.text_items].filter(Boolean);
+  /* Lo que incluye un paquete, sin repetir: la lista del estudio manda; la cobertura y los servicios se agregan si no están ya dichos. */
+  const highlights = p => {
+    const txt = p.text_items || [], low = txt.map(t => t.toLowerCase()), said = w => low.some(t => t.includes(w));
+    if (txt.length >= 4) return txt;            // el estudio ya escribió la lista completa
+    const cov = p.coverage.label || (p.coverage.hours ? `${p.coverage.hours} horas de ${E.COVERAGE_LABEL[p.coverage.type].toLowerCase()}` : E.COVERAGE_LABEL[p.coverage.type]);
+    const items = p.items.map(i => { const s = svc(i.service); if (!s) return '';
+      if (s.id === 'entrega-digital' && (said('digital') || said('galería') || said('drive'))) return '';
+      const name = s.pricing.type === 'block' ? `${i.qty} ${s.name.toLowerCase()}` : s.name;
+      return said(s.name.toLowerCase().replace(/^sesión /, '').replace(/ \(.*$/, '')) ? '' : name; });
+    return [/\bhoras?\b/i.test(txt.join(' ')) && /horas?/.test(cov) ? '' : cov, ...items, ...txt].filter(Boolean);
+  };
   const priceHtml = p => p.promo_price !== null && p.promo_price !== undefined ? `<s>${money(p.price)}</s> ${money(p.promo_price)}` : money(p.price);
 
   function renderPackages() {
@@ -149,7 +165,7 @@
             <p class="cz-pkg__price">${priceHtml(p)} <small>MXN</small></p>
             <p class="cz-pkg__tag">${esc(p.tagline || p.description)}</p>
             <ul class="cz-pkg__list">${highlights(p).slice(0, 5).map(x => `<li>${esc(x)}</li>`).join('')}</ul>
-            <button class="cz-btn cz-btn--dark cz-btn--full" type="button" data-choose="${esc(p.id)}">Elegir paquete ${ARROW}</button></div>
+            <div class="cz-pkg__acts"><button class="cz-btn cz-btn--line" type="button" data-choose="${esc(p.id)}">Ver detalles</button><button class="cz-btn cz-btn--dark" type="button" data-pick="${esc(p.id)}">Elegir ${ARROW}</button></div></div>
         </article>`).join('')}
       ${elite.map(p => `
         <article class="cz-elite">
@@ -160,7 +176,7 @@
             <p class="cz-elite__price"><strong>${priceHtml(p)}</strong><small>MXN · anticipo ${money(Math.round(priceOf(p) * K.commercial.deposit_pct / 100))}</small></p>
             <p class="cz-lead">${esc(p.tagline || p.description)}</p>
             <ul class="cz-elite__list">${highlights(p).slice(0, 8).map(x => `<li>${esc(x)}</li>`).join('')}</ul>
-            <button class="cz-btn cz-btn--gold cz-btn--full" type="button" data-choose="${esc(p.id)}">Elegir paquete ${ARROW}</button>
+            <div class="cz-pkg__acts"><button class="cz-btn cz-btn--line cz-btn--light" type="button" data-choose="${esc(p.id)}">Ver detalles</button><button class="cz-btn cz-btn--gold" type="button" data-pick="${esc(p.id)}">Elegir ${ARROW}</button></div>
           </div>
         </article>`).join('')}</div>` : ''}
       ${promoList.map(p => `<article class="cz-promo">${p.image ? `<div class="cz-promo__img"><img src="${esc(img(p.image))}" alt="" loading="lazy"></div>` : ''}
@@ -187,7 +203,7 @@
   const priceTag = s => {
     const p = s.pricing;
     if (p.type === 'custom') return 'A cotizar';
-    if (p.type === 'block') return `+${money(p.price)} c/${p.block_size}`;
+    if (p.type === 'block') return includedQty(s.id) || p.first_price === null ? `+${money(p.price)} c/${p.block_size} adicionales` : `${money(p.first_price)} las primeras ${p.block_size} · +${money(p.price)} c/${p.block_size} más`;
     if (p.type === 'percent') return `${p.price}%`;
     return money(p.price) + (['unit', 'hour', 'person', 'camera'].includes(p.type) ? ` c/${p.unit_label || 'u.'}` : '');
   };
@@ -214,10 +230,10 @@
         const xr = c.extra_hour[p.coverage.type];
         if (xr !== null && xr !== undefined) parts.push(`<div class="cz-line"><div><strong>Horas adicionales</strong><small>${money(xr)} por hora · incluidas: ${esc(p.coverage.label || (p.coverage.hours ? p.coverage.hours + ' h' : 'según itinerario'))}</small></div>${stepper('extra_hours', st.cov.extra_hours, 0, 12, 'horas adicionales', 'h')}</div>`);
       } else {
-        parts.push(`<div class="cz-seg" role="radiogroup" aria-label="Tipo de cobertura">${Object.entries(COV).map(([k, t]) => `<label class="${st.cov.type === k ? 'is-on' : ''}"><input type="radio" name="cz-cov" value="${k}"${st.cov.type === k ? ' checked' : ''}><span>${t}</span></label>`).join('')}</div>`);
-        const hrs = []; for (let h = c.hours.min; h <= Math.min(c.hours.max, 10); h++) hrs.push(h);
+        parts.push(`<div class="cz-seg" role="radiogroup" aria-label="Tipo de cobertura">${Object.entries(COV).filter(([k]) => typeKnown(c, k)).map(([k, t]) => `<label class="${st.cov.type === k ? 'is-on' : ''}"><input type="radio" name="cz-cov" value="${k}"${st.cov.type === k ? ' checked' : ''}><span>${t}</span></label>`).join('')}</div>`);
+        const hrs = hourList(c, st.cov.type);
         const r = E.coverageRate(c, st.cov.type, st.cov.hours);
-        parts.push(`<p class="cz-mini">Duración</p><div class="cz-hours">${hrs.map(h => `<button type="button" class="cz-chip${h === st.cov.hours ? ' is-on' : ''}" data-hours="${h}" aria-pressed="${h === st.cov.hours}">${h} h</button>`).join('')}</div>
+        parts.push(`<p class="cz-mini">Duración</p><div class="cz-hours">${hrs.map(h => `<button type="button" class="cz-chip${h === st.cov.hours ? ' is-on' : ''}" data-hours="${h}" aria-pressed="${h === st.cov.hours}">${hrsText(h)} h</button>`).join('')}</div>
           <p class="cz-rate">${r !== null ? `<strong>${money(r)}</strong> por ${st.cov.hours} horas` : 'Esta duración se cotiza con el estudio.'}${st.cov.type === 'combo' ? ' · horas compartidas de foto y video' : ''}</p>`);
         if (c.focus.length) parts.push(`<p class="cz-mini">¿Qué parte del evento?</p><div class="cz-chips">${c.focus.map(f => `<label class="cz-chip2"><input type="radio" name="cz-focus" value="${esc(f)}"${f === st.focus ? ' checked' : ''}><span>${esc(f)}</span></label>`).join('')}</div>`);
       }
@@ -330,7 +346,14 @@
     return d;
   }
 
-  /* «Elegir paquete»: desglose completo y «Contratar este paquete». */
+  /* Elegir un paquete: pasa a la personalización. */
+  function hirePackage(id) {
+    const p = K.packages.find(x => x.id === id); if (!p) return;
+    choosePackage(id); st.open = ''; renderCustom(); go('cotizar'); toast(`${p.name} elegido.`);
+    setTimeout(() => $('#cotizar .cz-step__btn')?.focus({ preventScroll: true }), reduce ? 0 : 500);
+  }
+
+  /* «Ver detalles»: desglose completo y «Elegir este paquete». */
   function packageDialog(id) {
     const p = K.packages.find(x => x.id === id); if (!p) return;
     const pr = priceOf(p), dep = Math.round(pr * K.commercial.deposit_pct / 100);
@@ -348,13 +371,10 @@
             ${p.items.map(it => { const s = svc(it.service); return s ? `<li><strong>${esc(s.name)}${s.pricing.type === 'block' ? ` · ${it.qty} ${esc(s.pricing.unit_label)}` : ''}</strong>${s.description ? `<span>${esc(s.description)}</span>` : ''}</li>` : ''; }).join('')}
             ${p.text_items.map(t => `<li><strong>${esc(t)}</strong></li>`).join('')}</ul>
           ${p.conditions ? `<p class="cz-note">${esc(p.conditions)}</p>` : ''}
-          <div class="cz-pd__actions"><button class="cz-btn cz-btn--gold cz-btn--full" type="button" data-hire>Contratar este paquete ${ARROW}</button>
+          <div class="cz-pd__actions"><button class="cz-btn cz-btn--gold cz-btn--full" type="button" data-hire>Elegir este paquete ${ARROW}</button>
             <p class="cz-note">Después pueden agregar horas, complementos o entregas. ${esc(K.commercial.disclaimer)}</p></div>
         </div></div>` });
-    $('[data-hire]', d).addEventListener('click', () => d.czClose(() => {
-      choosePackage(id); st.open = ''; renderCustom(); go('cotizar'); toast(`${p.name} elegido.`);
-      setTimeout(() => $('#cotizar .cz-step__btn')?.focus({ preventScroll: true }), reduce ? 0 : 500);
-    }));
+    $('[data-hire]', d).addEventListener('click', () => d.czClose(() => hirePackage(id)));;
   }
   function breakdownDialog() {
     const q = quote();
@@ -379,7 +399,8 @@
         <label class="cz-field"><span>Correo (opcional)</span><input name="email" type="email" maxlength="120" autocomplete="email"></label>
         <label class="cz-field"><span>Estado</span><select name="state"><option value="">Elijan</option>${STATES.map(s => `<option${local && s === 'Veracruz' ? ' selected' : ''}>${s}</option>`).join('')}</select></label>
         <label class="cz-field"><span>Ciudad</span><input name="city" maxlength="80" value="${local ? 'Xalapa' : ''}" autocomplete="address-level2"></label>
-        <label class="cz-field cz-field--wide"><span>Lugar del evento</span><input name="venue" maxlength="140" placeholder="Iglesia, salón o jardín"></label>
+        <label class="cz-field"><span>Municipio</span><input name="municipality" maxlength="80"></label>
+        <label class="cz-field"><span>Lugar del evento</span><input name="venue" maxlength="140" placeholder="Iglesia, salón o jardín"></label>
         <label class="cz-field cz-field--wide"><span>Comentarios</span><textarea name="comments" rows="2" maxlength="1200"></textarea></label>
         <label class="cz-hp" aria-hidden="true">No llenar<input name="website" tabindex="-1" autocomplete="off"></label>
         <p class="cz-form__err" role="alert" hidden></p>
@@ -392,7 +413,7 @@
       const bad = data.name.trim().length < 2 ? 'Escriban su nombre.' : data.phone.replace(/\D/g, '').length < 10 ? 'Escriban un WhatsApp de 10 dígitos.' : '';
       if (bad) { err.hidden = false; err.textContent = bad; (data.name.trim().length < 2 ? f.name : f.phone).focus(); return; }
       err.hidden = true; btn.disabled = true; btn.textContent = 'Generando…';
-      const customer = { name: data.name, phone: data.phone, email: data.email, event_date: data.event_date, state: data.state, city: data.city, municipality: '', venue: data.venue, comments: data.comments };
+      const customer = { name: data.name, phone: data.phone, email: data.email, event_date: data.event_date, state: data.state, city: data.city, municipality: data.municipality, venue: data.venue, comments: data.comments };
       let res = null;
       try {
         const r = await fetch(API + '/public/cotizaciones', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ selection: selection(), customer, website: data.website }) });
@@ -444,6 +465,7 @@
       const t = e.target;
       const tabB = t.closest('.cz-tabs [data-cat]'); if (tabB) { if (tabB.dataset.cat !== st.cat) setCategory(tabB.dataset.cat); return; }
       const ch = t.closest('[data-choose]'); if (ch) return packageDialog(ch.dataset.choose);
+      const pb = t.closest('[data-pick]'); if (pb) return hirePackage(pb.dataset.pick);
       const pr = t.closest('[data-promo]'); if (pr) { st.mode = 'promo'; st.promo = pr.dataset.promo; st.pkg = ''; st.items = {}; renderCustom(); go('cotizar'); return; }
       const sb = t.closest('[data-start]'); if (sb) { startCustom(sb.dataset.start); st.open = 'cobertura'; renderCustom(); go('cotizar'); return; }
       const ts = t.closest('[data-toggle-step]'); if (ts) return toggleStep(ts.dataset.toggleStep);
@@ -470,7 +492,7 @@
     });
     content.addEventListener('change', e => {
       const t = e.target;
-      if (t.name === 'cz-cov') { st.cov.type = t.value; st.cov.photo_cams = t.value === 'video' ? 0 : 1; st.cov.video_cams = t.value === 'photo' ? 0 : 1; refresh(`input[name="cz-cov"][value="${t.value}"]`); return; }
+      if (t.name === 'cz-cov') { st.cov.type = t.value; { const hl = hourList(cat(), t.value); if (!hl.includes(st.cov.hours)) st.cov.hours = hl.reduce((a, h) => Math.abs(h - st.cov.hours) < Math.abs(a - st.cov.hours) ? h : a, hl[0]); } st.cov.photo_cams = t.value === 'video' ? 0 : 1; st.cov.video_cams = t.value === 'photo' ? 0 : 1; refresh(`input[name="cz-cov"][value="${t.value}"]`); return; }
       if (t.name === 'cz-focus') { st.focus = t.value; return; }
       if (t.name === 'cz-scope') { st.travel.scope = t.value; summary(); $(`input[name="cz-scope"][value="${t.value}"]`)?.focus(); return; }
       if (t.name === 'cz-tmode') { st.travel.mode = t.value; summary(); $(`input[name="cz-tmode"][value="${t.value}"]`)?.focus(); return; }

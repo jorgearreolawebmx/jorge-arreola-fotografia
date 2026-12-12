@@ -22,7 +22,7 @@
     ['condiciones', 'Condiciones'], ['cotizaciones', 'Cotizaciones']
   ];
   const STATUS = [['published', 'Publicado'], ['draft', 'Borrador'], ['off', 'Desactivado']];
-  const GROUPS = [['fotografia', 'Fotografía'], ['sesiones', 'Sesiones'], ['personal', 'Personal'], ['edicion', 'Edición y cinematografía'], ['adicionales', 'Complementos'], ['entregas', 'Productos de entrega']];
+  const GROUPS = [['fotografia', 'Fotografía'], ['sesiones', 'Sesiones'], ['personal', 'Personal'], ['edicion', 'Edición y cinematografía'], ['adicionales', 'Servicios adicionales'], ['entregas', 'Productos de entrega']];
   const PRICING = [['fixed', 'Precio fijo'], ['unit', 'Por unidad'], ['hour', 'Por hora'], ['person', 'Por persona'], ['camera', 'Por cámara'], ['block', 'Por bloques (ej. 100 fotos)'], ['percent', 'Porcentaje del total'], ['custom', 'A cotizar (sin precio)']];
   const COV = [['photo', 'Fotografía'], ['video', 'Video'], ['combo', 'Fotografía + video']];
   const MODES = [['mandatory', 'Obligatorio'], ['optional', 'Opcional (se puede quitar)'], ['substitutable', 'Sustituible']];
@@ -36,6 +36,7 @@
     const t = el.dataset.t || 'text';
     if (t === 'bool') return el.checked;
     if (t === 'int') { const n = parseInt(el.value, 10); return Number.isFinite(n) ? n : 0; }
+    if (t === 'half' || t === 'halfnull') { const n = Math.round(parseFloat(String(el.value).replace(',', '.')) * 2) / 2; return Number.isFinite(n) && n > 0 ? n : (t === 'half' ? 1 : null); }
     if (t === 'intnull') { const n = parseInt(el.value, 10); return Number.isFinite(n) ? n : null; }
     if (t === 'money') { const n = parseInt(String(el.value).replace(/[^\d]/g, ''), 10); return Number.isFinite(n) ? n : 0; }
     if (t === 'moneynull') { const v = String(el.value).replace(/[^\d]/g, ''); return v === '' ? null : parseInt(v, 10); }
@@ -46,11 +47,11 @@
   /* ---------------------------------------------------------------- piezas de formulario */
   const E = v => C.esc(v);
   const fld = (path, lbl, { type = 'text', hint = '', max = 300, area = false, rows = 3, ph = '', cls = '' } = {}) => {
-    const v = get(path), num = ['money', 'moneynull', 'int', 'intnull'].includes(type);
+    const v = get(path), num = ['money', 'moneynull', 'int', 'intnull', 'half', 'halfnull'].includes(type);
     const val = num ? (v === null || v === undefined ? '' : String(v)) : type === 'lines' ? (v || []).join('\n') : (v ?? '');
     const input = area || type === 'lines'
       ? `<textarea data-k="${path}" data-t="${type}" rows="${rows}" maxlength="${max * (type === 'lines' ? 30 : 1)}" placeholder="${E(ph)}">${E(val)}</textarea>`
-      : `<input data-k="${path}" data-t="${type}" value="${E(val)}" ${num ? 'inputmode="numeric"' : ''} maxlength="${max}" placeholder="${E(ph)}" autocomplete="off">`;
+      : `<input data-k="${path}" data-t="${type}" value="${E(val)}" ${num ? (type.startsWith('half') ? 'inputmode="decimal"' : 'inputmode="numeric"') : ''} maxlength="${max}" placeholder="${E(ph)}" autocomplete="off">`;
     return `<label class="field ${cls}"><span class="field__label">${lbl}</span>${type === 'money' || type === 'moneynull' ? `<span class="ta-money"><span>$</span>${input}<span>MXN</span></span>` : input}${hint ? `<span class="field__hint">${hint}</span>` : ''}</label>`;
   };
   const sel = (path, lbl, opts, { hint = '', redraw = true } = {}) => `<label class="field"><span class="field__label">${lbl}</span><select data-k="${path}"${redraw ? ' data-redraw' : ''}>${opts.map(([v, t]) => `<option value="${E(v)}"${String(get(path) ?? '') === String(v) ? ' selected' : ''}>${E(t)}</option>`).join('')}</select>${hint ? `<span class="field__hint">${hint}</span>` : ''}</label>`;
@@ -158,13 +159,15 @@
 
     if (tab === 'categorias') return card('Categorías de evento', `<p class="ta-sub">Cada categoría tiene sus horas, tarifas por hora y cámaras. Las tarifas vacías se muestran «por confirmar» y no se suman al total.</p>
         <ol class="ta-list" data-sortable="categories">${T.categories.map((c, i) => {
-          const hrs = []; for (let h = c.hours.min; h <= c.hours.max; h++) hrs.push(h);
+          const hrs = []; for (let h = Math.max(1, Math.ceil(c.hours.min)); h <= c.hours.max; h++) hrs.push(h);
           return itemCard('categories', i, `${imgField(`categories.${i}.image`, 'Foto de la categoría')}
           <div class="ta-grid2">${fld(`categories.${i}.name`, 'Nombre', { max: 40 })}${sel(`categories.${i}.status`, 'Estado', STATUS)}</div>
           ${fld(`categories.${i}.tagline`, 'Frase corta', { max: 90 })}${fld(`categories.${i}.description`, 'Descripción', { area: true, rows: 2, max: 400 })}
           <p class="field__hint">Enlace directo: /cotizador/?evento=${E(c.id)}</p>
-          <div class="ta-grid3">${fld(`categories.${i}.hours.min`, 'Horas mínimas', { type: 'int', max: 2 })}${fld(`categories.${i}.hours.max`, 'Horas máximas', { type: 'int', max: 2 })}${fld(`categories.${i}.hours.default`, 'Horas al abrir', { type: 'int', max: 2 })}</div>
-          <span class="field__label">Precio total por duración</span>
+          <div class="ta-grid3">${fld(`categories.${i}.hours.min`, 'Horas mínimas', { type: 'half', max: 4 })}${fld(`categories.${i}.hours.max`, 'Horas máximas', { type: 'half', max: 4 })}${fld(`categories.${i}.hours.default`, 'Horas al abrir', { type: 'half', max: 4 })}</div>
+          <span class="field__label">Tarifa mínima <small>(eventos pequeños: p. ej. 1.5 horas por $1,500; se suma la hora adicional y reemplaza a la tabla)</small></span>
+          <div class="ta-grid3">${COV.map(([k, t]) => `<div><strong>${t}</strong><div class="ta-grid2">${fld(`categories.${i}.base.${k}.hours`, 'Horas', { type: 'halfnull', max: 4 })}${fld(`categories.${i}.base.${k}.price`, 'Precio', { type: 'moneynull' })}</div></div>`).join('')}</div>
+          <span class="field__label">Precio total por duración <small>(si no hay tarifa mínima)</small></span>
           <div class="ta-rates"><table><thead><tr><th>Horas</th><th>Fotografía</th><th>Video</th><th>Foto + video <small>(horas compartidas)</small></th></tr></thead>
             <tbody>${hrs.map(h => `<tr><th>${h} h</th>${['photo', 'video', 'combo'].map(k => `<td><span class="ta-money"><span>$</span><input data-k="categories.${i}.rates.${k}.${h - 1}" data-t="moneynull" value="${c.rates[k][h - 1] ?? ''}" inputmode="numeric" placeholder="—" aria-label="${label(COV, k)} ${h} horas"></span></td>`).join('')}</tr>`).join('')}</tbody></table></div>
           <span class="field__label">Hora adicional <small>(se usa en paquetes y para duraciones mayores a la tabla)</small></span>
@@ -211,7 +214,7 @@
           ${fld(`packages.${i}.tagline`, 'Frase corta', { max: 160 })}${fld(`packages.${i}.description`, 'Descripción', { area: true, rows: 3, max: 900 })}
           <div class="ta-grid2">${fld(`packages.${i}.price`, 'Precio', { type: 'moneynull' })}${fld(`packages.${i}.promo_price`, 'Precio promocional (opcional)', { type: 'moneynull', hint: 'Si lo llenas, el precio normal aparece tachado.' })}</div>
           <span class="field__label">Cobertura incluida</span>
-          <div class="ta-grid4">${sel(`packages.${i}.coverage.type`, 'Tipo', COV)}${fld(`packages.${i}.coverage.hours`, 'Horas (vacío = según itinerario)', { type: 'intnull', max: 2 })}${fld(`packages.${i}.coverage.photo_cams`, 'Cámaras de foto', { type: 'int', max: 1 })}${fld(`packages.${i}.coverage.video_cams`, 'Cámaras de video', { type: 'int', max: 1 })}</div>
+          <div class="ta-grid4">${sel(`packages.${i}.coverage.type`, 'Tipo', COV)}${fld(`packages.${i}.coverage.hours`, 'Horas (vacío = según itinerario)', { type: 'halfnull', max: 4 })}${fld(`packages.${i}.coverage.photo_cams`, 'Cámaras de foto', { type: 'int', max: 1 })}${fld(`packages.${i}.coverage.video_cams`, 'Cámaras de video', { type: 'int', max: 1 })}</div>
           ${fld(`packages.${i}.coverage.label`, 'Texto de la cobertura (opcional)', { max: 120, ph: 'Ej. 9 horas continuas de fotografía y video' })}
           ${pkgItems(i)}
           ${fld(`packages.${i}.text_items`, 'Otros puntos incluidos (uno por renglón)', { type: 'lines', rows: 4, max: 160 })}
@@ -298,7 +301,7 @@
 
   /* ---------------------------------------------------------------- crear, duplicar, eliminar, ordenar */
   const NEW = {
-    categories: () => ({ id: uid('categoria'), name: 'Nueva categoría', status: 'draft', image: '', tagline: '', description: '', hours: { min: 2, max: 10, default: 4 }, rates: { photo: Array(24).fill(null), video: Array(24).fill(null), combo: Array(24).fill(null) }, extra_hour: { photo: null, video: null, combo: null }, cameras: { photo: { price: null, max: 2, operator_included: true, operator_service: '' }, video: { price: null, max: 2, operator_included: true, operator_service: '' } }, focus: [] }),
+    categories: () => ({ id: uid('categoria'), name: 'Nueva categoría', status: 'draft', image: '', tagline: '', description: '', hours: { min: 2, max: 10, default: 4 }, rates: { photo: Array(24).fill(null), video: Array(24).fill(null), combo: Array(24).fill(null) }, base: { photo: { hours: null, price: null }, video: { hours: null, price: null }, combo: { hours: null, price: null } }, extra_hour: { photo: null, video: null, combo: null }, cameras: { photo: { price: null, max: 2, operator_included: true, operator_service: '' }, video: { price: null, max: 2, operator_included: true, operator_service: '' } }, focus: [] }),
     services: () => ({ id: uid('servicio'), group: tab === 'entregas' ? 'entregas' : (filt.svc || 'adicionales'), name: 'Nuevo servicio', categories: ['*'], pricing: { type: 'fixed', price: null, unit_label: '', block_size: 1, first_price: null }, description: '', details: '', image: '', qty: { min: 0, max: 1, step: 1 }, status: 'draft', note: '' }),
     packages: () => ({ id: uid('paquete'), category: filt.pkg || W.categories[0].id, tier: W.tiers[0].id, name: 'Nuevo paquete', status: 'draft', featured: false, tagline: '', description: '', image: '', gallery: [], price: null, promo_price: null, coverage: { type: 'photo', hours: null, photo_cams: 1, video_cams: 0, label: '' }, items: [], text_items: [], conditions: '' }),
     promotions: () => ({ id: uid('promo'), category: W.categories[0].id, status: 'draft', title: 'Nueva promoción', description: '', image: '', price: null, coverage_type: 'photo', start: '', end: '' }),

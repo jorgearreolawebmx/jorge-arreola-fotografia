@@ -148,6 +148,7 @@
     $('#side').innerHTML = `
       <a class="nav-link${r.type === 'home' ? ' is-active' : ''}" href="#/">Inicio</a>
       <a class="nav-link${r.type === 'library' ? ' is-active' : ''}" href="#/biblioteca">Biblioteca <span class="count">${libCount || ''}</span></a>
+      <a class="nav-link${r.type === 'tarifario' ? ' is-active' : ''}" href="#/tarifario">Tarifario de bodas</a>
       <div class="side__label"><span>Portafolio</span><span class="side__hint" title="Arrastra para cambiar el orden (en celular, mantén presionado)">arrastra para ordenar</span></div>
       <ul class="tree" data-sort="cat">${tree.categories.map(c => `
         <li data-sort-id="${esc(c.id)}"><div class="t-row${active('cat', c.id)}" data-drop="cat:${esc(c.id)}">${toggle('c:' + c.id, c.name)}
@@ -211,6 +212,7 @@
     const h = decodeURIComponent(location.hash.replace(/^#\/?/, ''));
     const [a, b] = h.split('/');
     if (a === 'biblioteca') return { type: 'library' };
+    if (a === 'tarifario') return { type: 'tarifario', tab: b || '' };
     if (a === 'c' && b) return { type: 'cat', id: b };
     if (a === 's' && b) return { type: 'sec', id: b };
     if (a === 'g' && b) return { type: 'gal', id: b };
@@ -229,11 +231,20 @@
     try {
       if (r.type === 'home') await viewHome(seq);
       else if (r.type === 'library') await viewLibrary(seq);
+      else if (r.type === 'tarifario') await window.JATarifarioAdmin.view(main, tarifarioCtx, r.tab);
       else if (r.type === 'cat') viewCategory(r.id);
       else if (r.type === 'sec') viewSection(r.id);
       else if (r.type === 'gal') await viewGallery(r.id, seq);
     } catch (e) { if (seq === renderSeq) main.innerHTML = `<div class="notice notice--err">${esc(e.message)}</div>`; }
   }
+  let lastHash = location.hash;
+  addEventListener('hashchange', () => {
+    // Cambios sin guardar en el tarifario: preguntar antes de salir (cambiar de pestaña dentro del tarifario no pierde nada).
+    const leaving = lastHash.startsWith('#/tarifario') && !location.hash.startsWith('#/tarifario');
+    if (leaving && window.JATarifarioAdmin?.dirty() && !confirm('Tienes cambios sin guardar en el tarifario. ¿Salir sin guardarlos?')) { history.replaceState(null, '', lastHash); return; }
+    if (leaving) window.JATarifarioAdmin?.discard();
+    lastHash = location.hash;
+  });
   addEventListener('hashchange', () => { if (!token) return; selected.clear(); sorting = false; render(); main.focus({ preventScroll: true }); scrollTo(0, 0); });
 
   const crumbs = parts => `<nav class="crumbs" aria-label="Ruta">${parts.map((p, i) => (i ? `<span aria-hidden="true">›</span>` : '') + (p.href ? `<a href="${p.href}">${esc(p.label)}</a>` : `<span>${esc(p.label)}</span>`)).join('')}</nav>`;
@@ -1391,6 +1402,22 @@
     });
   }
 
+  /* ================================================================ tarifario (módulo en tarifario-admin.js) */
+  const tarifarioCtx = {
+    api, toast, fail, openDialog, askConfirm, esc, icon, LIB,
+    pickPhoto: async () => { const r = await pickFromLibrary({ title: 'Elegir foto de la biblioteca', submit: 'Usar esta foto', multiple: false }); return r && r[0] ? absUrl(r[0].src_large || r[0].src) : ''; },
+    upload: async blob => {
+      let r;
+      try { r = await fetch(`${API}/admin/tarifario/images`, { method: 'POST', headers: { 'content-type': blob.type, authorization: 'Bearer ' + token }, body: blob }); }
+      catch { throw new ApiError('No hay conexión con el servidor. Revisa tu internet e inténtalo de nuevo.', 0); }
+      const d = await r.json().catch(() => ({}));
+      if (r.status === 401) { sessionEnded(d.error); throw new ApiError(d.error || 'Sesión vencida.', 401); }
+      if (!r.ok) throw new ApiError(d.error || `Error ${r.status}`, r.status);
+      return d.url;
+    },
+    siteUrl: u => !u ? '' : /^https?:/.test(u) ? u : absUrl('../' + u)
+  };
+
   /* ================================================================ arranque */
   async function startApp() {
     loginEl.hidden = true; appEl.hidden = false; document.title = 'Panel · Jorge Arreola Fotografía';
@@ -1402,6 +1429,7 @@
     const logoW = S.logos?.w ? '../' + S.logos.w : '../assets/img/logo-blanco.png', logoN = S.logos?.n ? '../' + S.logos.n : '../assets/img/logo-cafe.png';
     $('#login-logo').src = logoW; $('#top-logo').src = logoN;
     if (token && tokenExp > Date.now() + 60000) startApp(); else { clearToken(); showLogin(); }
+    addEventListener('beforeunload', e => { if (window.JATarifarioAdmin?.dirty()) { e.preventDefault(); e.returnValue = ''; } });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();

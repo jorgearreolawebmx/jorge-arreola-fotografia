@@ -1,0 +1,107 @@
+/* Panel → Tarifario de bodas */
+.ta-tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:thin;margin:0 0 20px;padding-bottom:4px}
+.ta-tabs a{flex:none;display:inline-flex;align-items:center;min-height:42px;padding:8px 16px;border:1px solid var(--line-strong);border-radius:30px;background:var(--surface);font-size:14px;text-decoration:none;white-space:nowrap}
+.ta-tabs a:hover{border-color:var(--accent);color:var(--accent-ink)}
+.ta-tabs a.is-on{background:var(--ink);border-color:var(--ink);color:#fff}
+.ta-card h2{font-size:17px}
+.ta-sub{margin:-4px 0 16px;color:var(--muted);font-size:14px}
+.ta-grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px}
+.ta-grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 16px}
+.ta-money{display:flex;align-items:center;border:1px solid var(--line-strong);border-radius:8px;background:#fff;overflow:hidden}
+.ta-money:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px rgba(156,122,75,.18)}
+.ta-money>span{padding:0 10px;color:var(--muted);font-size:13px}
+.field .ta-money input,.ta-money input{border:0!important;box-shadow:none!important;min-width:0;flex:1;padding-left:0!important;padding-right:0!important;min-height:40px;font-size:15px;background:transparent;outline:none}
+.ta-check{align-items:flex-start;min-height:44px;padding:6px 0}
+.ta-check input{margin-top:2px;flex:none}
+.ta-check small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
+.ta-checks{display:flex;flex-wrap:wrap;gap:4px 26px;margin:4px 0 10px}
+.ta-switch{padding:12px 16px;border:1px solid var(--line);border-radius:var(--radius);background:var(--bg);margin-bottom:14px}
+.ta-switch.is-on{background:var(--ok-soft);border-color:#cfe6d6}
+.ta-switch .ta-check{font-weight:500}
+
+/* Fotos */
+.ta-img{display:grid;grid-template-columns:minmax(160px,240px) 1fr;gap:16px;align-items:start;margin:0 0 16px}
+.ta-img__pv{position:relative;aspect-ratio:4/3;border-radius:8px;background:#ece7df center/cover no-repeat;border:1px solid var(--line);display:grid;place-items:center;overflow:hidden}
+.ta-img__pv>span{color:var(--muted);font-size:13px}
+.ta-img__dot{position:absolute;width:16px;height:16px;margin:-8px 0 0 -8px;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.4);pointer-events:none}
+.ta-img__side{display:grid;gap:8px;align-content:start}
+.ta-img__btns{display:flex;flex-wrap:wrap;gap:8px}
+.ta-focal{margin-top:4px}
+.ta-focal input[type=range]{width:100%;accent-color:var(--accent);min-height:30px}
+
+/* Listas */
+.ta-list{list-style:none;margin:0 0 16px;padding:0;display:grid;gap:10px}
+.ta-item{border:1px solid var(--line);border-radius:var(--radius);background:var(--surface)}
+.ta-item.is-off{background:#faf8f5}
+.ta-item.is-off .ta-item__th{filter:grayscale(1);opacity:.6}
+.ta-item.is-dragging{box-shadow:0 12px 30px rgba(0,0,0,.18);border-color:var(--accent);position:relative;z-index:5}
+.ta-item summary{display:flex;align-items:center;gap:12px;padding:10px 12px;min-height:64px;cursor:pointer;list-style:none}
+.ta-item summary::-webkit-details-marker{display:none}
+.ta-item__th{flex:none;width:64px;height:48px;border-radius:6px;background:#ece7df center/cover no-repeat}
+.ta-item__n{flex:none;width:34px;color:var(--accent);font-weight:500}
+.ta-item__sum{flex:1;min-width:0;display:grid}
+.ta-item__sum strong{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ta-item__sum span{color:var(--muted);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ta-item__chev{flex:none;display:grid;place-items:center;width:28px;color:var(--muted);transition:transform .2s}
+.ta-item details[open] .ta-item__chev{transform:rotate(90deg)}
+.ta-item__body{padding:6px 16px 16px;border-top:1px solid var(--line)}
+.ta-item__body>:first-child{margin-top:14px}
+.ta-grip{flex:none;display:grid;place-items:center;width:30px;height:40px;color:var(--muted);font-size:18px;cursor:grab;touch-action:none;user-select:none;border-radius:6px}
+.ta-grip:hover{background:var(--sand-soft);color:var(--ink)}
+.ta-tools{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;padding-top:12px;border-top:1px dashed var(--line)}
+
+/* Servicios de cada paquete */
+.ta-items{margin:0 0 16px}
+.ta-items .field__label{display:block;margin-bottom:8px}
+.ta-items small{font-weight:400}
+.ta-items__list{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:6px}
+.ta-items__list li{display:flex;align-items:center;gap:6px;background:var(--surface)}
+.ta-items__list li.is-dragging{box-shadow:0 8px 20px rgba(0,0,0,.15);border-radius:8px}
+.ta-items__list input{flex:1;min-width:0;min-height:42px;padding:9px 12px;border:1px solid var(--line-strong);border-radius:8px;font-size:15px;background:#fff}
+.ta-items__list input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(156,122,75,.18)}
+.ta-items__list .icon-btn{flex:none;color:var(--muted)}
+.ta-items__list .icon-btn:hover{color:var(--danger);background:var(--danger-soft)}
+
+.ta-stats{display:grid;gap:8px}
+.ta-stat,.ta-res{display:grid;grid-template-columns:1fr 1.6fr auto;gap:0 12px;align-items:center}
+.ta-res{grid-template-columns:1.4fr 1fr auto auto}
+.ta-stat .icon-btn,.ta-res .icon-btn{margin-top:8px}
+
+/* Tabla de tarifas */
+.ta-rates{overflow-x:auto;margin:8px 0 12px;border:1px solid var(--line);border-radius:var(--radius)}
+.ta-rates table{width:100%;border-collapse:collapse;min-width:560px}
+.ta-rates th,.ta-rates td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;font-size:14px}
+.ta-rates thead th{background:var(--bg);font-weight:500;color:var(--muted);font-size:13px}
+.ta-rates thead small{font-weight:400}
+.ta-rates tbody th{font-weight:500;white-space:nowrap}
+.ta-rates tr:last-child>*{border-bottom:0}
+
+/* Barra de guardar */
+.ta-save{position:sticky;bottom:12px;z-index:30;display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:10px 12px;margin-top:20px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:rgba(255,255,255,.96);backdrop-filter:blur(6px);box-shadow:var(--shadow)}
+.ta-save__msg{flex:1 1 220px;color:var(--muted);font-size:14px}
+.ta-save.is-dirty{border-color:var(--sand);background:#fffaf2}
+.ta-save:not(.is-dirty){position:static;box-shadow:none}
+.ta-save.is-dirty .ta-save__msg{color:var(--accent-ink);font-weight:500}
+
+@media (max-width:760px){
+  .ta-grid2,.ta-grid3{grid-template-columns:1fr}
+  .ta-img{grid-template-columns:1fr}
+  .ta-img__pv{max-width:420px}
+  .ta-stat,.ta-res{grid-template-columns:1fr;padding:10px;border:1px solid var(--line);border-radius:var(--radius)}
+  .ta-stat .icon-btn,.ta-res .icon-btn{justify-self:end;margin:0}
+  .ta-save{bottom:8px}
+  .ta-save .btn{flex:1 1 140px}
+  .ta-tools .btn{flex:1}
+  .ta-item summary{gap:8px;padding:8px 8px 8px 4px}
+  .ta-item__th{width:46px;height:40px}
+  .ta-item__sum strong,.ta-item__sum span{white-space:normal;overflow-wrap:anywhere}
+  .ta-item .badge{display:none}
+  .ta-item.is-off .ta-item__sum strong::after{content:' · Pausado';color:var(--muted);font-weight:400}
+  .ta-item__body{padding:4px 12px 14px}
+}
+@media (pointer:coarse){
+  .ta-grip{width:40px;height:44px}
+  .ta-items__list .icon-btn{width:44px;height:44px}
+  .ta-tabs a{min-height:44px}
+  .ta-items__list input,.field .ta-money input{font-size:16px}
+}

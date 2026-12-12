@@ -26,7 +26,7 @@
   const INVITA = { url: 'https://invitaxalapa.jorge-arreola-fotografia.com/', label: 'Invitaciones digitales' };
   function menuItems(list) {
     return list.map(([id, t]) => `<li><a href="${catPage(id)}">${esc(t)}.</a></li>`).join('') +
-      `<li><a href="${anchor('video')}">Video.</a></li><li><a class="menu__invita" href="${INVITA.url}" target="_blank" rel="noopener">${INVITA.label}.</a></li><li><a href="${p('contacto/index.html')}">Contacto.</a></li>`;
+      `<li><a href="${anchor('video')}">Video.</a></li><li><a class="menu__tarifario" href="${p('tarifario/index.html')}">Tarifario.</a></li><li><a class="menu__invita" href="${INVITA.url}" target="_blank" rel="noopener">${INVITA.label}.</a></li><li><a href="${p('contacto/index.html')}">Contacto.</a></li>`;
   }
   $('#site-header').innerHTML = `<header class="hdr" id="hdr"><div class="hdr__in">
     <ul class="social">${(S.social || []).map(s => `<li><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.name)}</a></li>`).join('')}</ul>
@@ -41,7 +41,7 @@
     <nav aria-label="Menú principal"><ul id="menu-list">${menuItems(secs)}</ul>${accessHtml('access')}</nav></div>`;
   B.append(menu);
   $('#site-footer').innerHTML = `<footer class="ftr"><div class="ftr__logo"><a href="${p('index.html')}" aria-label="${esc(S.brand)}, inicio">${logo('n', S.brand)}</a></div>
-    <div class="ftr__in"><nav aria-label="Pie de página"><ul>${['fifteen', 'portrait', 'wedding'].map(k => `<li><a href="${p(k + '/index.html')}">${k}.</a></li>`).join('')}<li><a href="${p('contacto/index.html')}">Contacto.</a></li></ul></nav>
+    <div class="ftr__in"><nav aria-label="Pie de página"><ul>${['fifteen', 'portrait', 'wedding'].map(k => `<li><a href="${p(k + '/index.html')}">${k}.</a></li>`).join('')}<li><a href="${p('tarifario/index.html')}">tarifario.</a></li><li><a href="${p('contacto/index.html')}">Contacto.</a></li></ul></nav>
     <div>${accessHtml('ftr__access')}<p style="margin-top:14px"><a href="${waUrl}" target="_blank" rel="noopener">WhatsApp ${esc(S.phoneDisplay)}</a> · <a href="mailto:${esc(S.email)}" style="text-transform:none">${esc(S.email)}</a><br>All Rights Reserved © ${years}${S.credit ? '<br>' + esc(S.credit) : ''}</p></div>
     <a class="up" href="#" aria-label="Volver arriba"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M5 15l7-7 7 7" stroke="currentColor" stroke-width="1.4" fill="none"/></svg></a></div></footer>`;
 
@@ -133,8 +133,8 @@
   let galleryLib = null;
   const loadGalleryLib = () => galleryLib || (galleryLib = new Promise((ok, fail) => {
     if (window.JAGallery) return ok();
-    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = p('assets/css/galeria.css?v=9'); document.head.append(css);
-    const js = document.createElement('script'); js.src = p('assets/js/galeria.js?v=9'); js.onload = () => ok(); js.onerror = fail; document.head.append(js);
+    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = p('assets/css/galeria.css?v=10'); document.head.append(css);
+    const js = document.createElement('script'); js.src = p('assets/js/galeria.js?v=10'); js.onload = () => ok(); js.onerror = fail; document.head.append(js);
   }));
   const getJson = async (path, ms = 9000) => {
     const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms);

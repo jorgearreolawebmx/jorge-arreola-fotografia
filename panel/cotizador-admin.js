@@ -152,10 +152,8 @@
         ${fld('commercial.disclaimer', 'Aviso en cada cotización', { area: true, rows: 2, max: 400, hint: 'Debe decir que la cotización no reserva la fecha.' })}
         ${fld('commercial.fullframe', 'Frase Full Frame', { max: 200 })}`)
       + card('Niveles de paquete', `<p class="ta-sub">Cambia el nombre de cada nivel (Básico, Intermedio, Pro, Elite).</p><div class="ta-grid4">${T.tiers.map((t, i) => fld(`tiers.${i}.name`, `Nivel ${i + 1}`, { max: 30 })).join('')}</div>`)
-      + card('Portada', imgField('page.hero.image', 'Foto de portada', { focal: 'page.hero', hint: 'Foto horizontal grande. Mueve el encuadre para elegir qué parte se ve.' }) + heading('page.hero'))
-      + card('El estudio (cuatro columnas)', heading('page.intro') + `<div class="ta-pillars">${T.page.intro.pillars.map((x, i) => `<div class="ta-pillar">${imgField(`page.intro.pillars.${i}.image`, `Columna ${i + 1}`)}${fld(`page.intro.pillars.${i}.title`, 'Título', { max: 40 })}${fld(`page.intro.pillars.${i}.text`, 'Texto', { area: true, rows: 2, max: 200 })}</div>`).join('')}</div>`)
-      + card('Encabezados de secciones', `<h3 class="ta-h3">Paquetes</h3>${heading('page.packages')}<h3 class="ta-h3">Cotizador</h3>${heading('page.builder')}<h3 class="ta-h3">Preguntas frecuentes</h3>${heading('page.faq')}
-        <h3 class="ta-h3">Condiciones</h3>${heading('page.terms')}${fld('page.terms.legal', 'Nota legal al final', { area: true, rows: 2, max: 600 })}<h3 class="ta-h3">Contacto</h3>${heading('page.contact')}`)
+      + card('Textos de la página', `<h3 class="ta-h3">Encabezado «Nuestros paquetes» (lo primero que ven)</h3>${heading('page.packages')}<h3 class="ta-h3">Preguntas frecuentes</h3>${heading('page.faq', { text: false })}
+        <h3 class="ta-h3">Condiciones</h3>${heading('page.terms', { text: false })}${fld('page.terms.legal', 'Nota legal al final', { area: true, rows: 2, max: 600 })}`)
       + card('Cobertura en todo México', imgField('page.national.image', 'Foto de la sección') + heading('page.national'));
 
     if (tab === 'categorias') return card('Categorías de evento', `<p class="ta-sub">Cada categoría tiene sus horas, tarifas por hora y cámaras. Las tarifas vacías se muestran «por confirmar» y no se suman al total.</p>

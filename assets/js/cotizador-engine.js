@@ -142,7 +142,7 @@ function computeQuote(K, sel) {
     if (!inc && !(kind === 'photo' ? type !== 'video' : type !== 'photo')) return;
     const max = Math.max(inc, cfg.max || inc || 1);
     const want = clampInt(req ?? inc, inc, max), extra = want - inc;
-    if (inc) out.included.push({ id: `cams-${kind}`, label: kind === 'photo' ? 'Cámaras de fotografía' : 'Cámaras de video', qty: inc, unit: inc === 1 ? 'cámara' : 'cámaras' });
+    if (inc) out.included.push({ id: `cams-${kind}`, label: kind === 'photo' ? 'Cámaras de fotografía' : 'Cámaras de video', qty: inc, unit: inc === 1 ? '1 cámara' : `${inc} cámaras` });
     if (!extra) return;
     const p = num(cfg.price) ? cfg.price * extra : null;
     line('cameras', `${extra} ${kind === 'photo' ? 'cámara' : 'cámara'}${extra > 1 ? 's' : ''} adicional${extra > 1 ? 'es' : ''} de ${kind === 'photo' ? 'fotografía' : 'video'}${cfg.operator_included ? ' con operador' : ''}`, p, { qty: extra, detail: num(cfg.price) ? `${extra} × ${cfg.price}` : '' });

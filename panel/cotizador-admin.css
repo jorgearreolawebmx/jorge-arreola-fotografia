@@ -109,3 +109,57 @@
 .ta-svcimgs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:8px 0 16px}
 .ta-svcimgs .ta-img{grid-template-columns:1fr;margin:0}
 @media (max-width:900px){.ta-svcimgs{grid-template-columns:1fr}}
+
+/* ---- Cotizador: piezas nuevas (catálogo por categorías y bandeja de cotizaciones) ---- */
+.ta-grid4{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));align-items:end}
+.ta-h3{margin:22px 0 6px;font-size:13px;letter-spacing:1.6px;text-transform:uppercase;color:var(--muted,#7a736a)}
+.ta-filter{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
+.ta-pill{min-height:36px;padding:0 14px;border:1px solid var(--line,#ddd5c9);border-radius:30px;background:#fff;font:inherit;font-size:13px;cursor:pointer}
+.ta-pill.is-on{background:#1d1b18;border-color:#1d1b18;color:#fff}
+.ta-chips{display:flex;flex-wrap:wrap;gap:6px}
+.ta-chip{position:relative;cursor:pointer}
+.ta-chip input{position:absolute;opacity:0;pointer-events:none}
+.ta-chip span{display:inline-flex;align-items:center;min-height:34px;padding:0 12px;border:1px solid var(--line,#ddd5c9);border-radius:30px;background:#fff;font-size:13px}
+.ta-chip input:checked+span{background:#C8A97E;border-color:#C8A97E;color:#1d1b18}
+.ta-chip input:disabled+span{opacity:.55}
+.ta-chip input:focus-visible+span{outline:2px solid #9B7A4E;outline-offset:2px}
+.ta-st--published{background:#e3f1e7;color:#1f6b3a}.ta-st--draft{background:#f6ecd9;color:#87601b}.ta-st--off{background:#eee;color:#666}
+.ta-pkitems{display:grid;gap:10px;margin:8px 0 10px;padding:0;list-style:none}
+.ta-pkitems>li{position:relative;padding:14px 44px 10px 14px;border:1px solid var(--line,#ddd5c9);border-radius:8px;background:#fcfaf7}
+.ta-pkitems__x{position:absolute;top:8px;right:8px}
+.ta-preview{margin:0 0 14px;padding:10px 14px;border-left:3px solid #C8A97E;background:#faf5ec;font-size:14px}
+.ta-warn{color:#a2461f}
+.ta-cams{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));margin:6px 0 14px}
+.ta-cams>div{padding:14px;border:1px solid var(--line,#ddd5c9);border-radius:8px}
+.ta-pillars{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
+.ta-pillar{padding:12px;border:1px solid var(--line,#ddd5c9);border-radius:8px}
+.ta-warnings ul{margin:6px 0 0;padding-left:18px}
+.ta-qfilter{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));align-items:end;margin-bottom:16px}
+.ta-qtable{overflow-x:auto}
+.ta-qtable table{width:100%;border-collapse:collapse;font-size:14px;min-width:680px}
+.ta-qtable th{text-align:left;font-size:11px;letter-spacing:1.2px;text-transform:uppercase;color:#7a736a;padding:8px;border-bottom:1px solid #ddd5c9}
+.ta-qtable td{padding:10px 8px;border-bottom:1px solid #eee7dc;vertical-align:top}
+.ta-qtable td small{display:block;color:#7a736a}
+.ta-qtable tr[data-quote]{cursor:pointer}
+.ta-qtable tr[data-quote]:hover,.ta-qtable tr[data-quote]:focus{background:#faf5ec;outline:none}
+.ta-qtable .num,.ta-qlines td+td{text-align:right;white-space:nowrap}
+.ta-qs{display:inline-block;padding:3px 9px;border-radius:20px;font-size:12px;background:#eee}
+.ta-qs--nueva{background:#e6eefb;color:#234f9a}.ta-qs--enviada{background:#efe7fb;color:#5b2f9a}.ta-qs--pendiente,.ta-qs--negociacion{background:#f6ecd9;color:#87601b}
+.ta-qs--aceptada{background:#e3f1e7;color:#1f6b3a}.ta-qs--rechazada{background:#f8e1dc;color:#9a2f1f}.ta-qs--vencida{background:#eee;color:#666}
+.ta-back{margin-bottom:12px}
+.ta-qd__head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:14px;align-items:end}
+.ta-qd__head h2{margin:0;font-size:28px}
+.ta-qd__acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.ta-qd__grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
+.ta-span2{grid-column:1/-1}
+.ta-qinc{margin:4px 0 12px;padding-left:18px;font-size:14px}
+.ta-qinc em{font-style:normal;font-size:11px;letter-spacing:1px;text-transform:uppercase;color:#9B7A4E;margin-left:6px}
+.ta-qlines{width:100%;border-collapse:collapse;font-size:14px;margin-bottom:10px}
+.ta-qlines td{padding:7px 0;border-bottom:1px solid #eee7dc;vertical-align:top}
+.ta-qlines td small{display:block;color:#7a736a;font-size:12px}
+.ta-qlines tr.is-pending td+td{color:#87601b}
+.ta-qtot .big td{font-size:20px;font-weight:500;border-bottom:2px solid #1d1b18}
+.ta-hist{margin:0;padding-left:18px;font-size:14px;color:#5d574f}
+@media (max-width:600px){.ta-pkitems>li{padding:12px 40px 8px 10px}.ta-qd__head h2{font-size:22px}}
+.ta,.ta-body,.ta-card,.ta-list,.ta-list>li,.ta-item details,.ta-item__body{min-width:0;max-width:100%}
+.ta-rates{max-width:100%;overflow-x:auto}

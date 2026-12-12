@@ -1402,7 +1402,7 @@
     });
   }
 
-  /* ================================================================ tarifario (módulo en tarifario-admin.js) */
+  /* ================================================================ cotizador (módulo en cotizador-admin.js) */
   const tarifarioCtx = {
     api, toast, fail, openDialog, askConfirm, esc, icon, LIB,
     pickPhoto: async () => { const r = await pickFromLibrary({ title: 'Elegir foto de la biblioteca', submit: 'Usar esta foto', multiple: false }); return r && r[0] ? absUrl(r[0].src_large || r[0].src) : ''; },

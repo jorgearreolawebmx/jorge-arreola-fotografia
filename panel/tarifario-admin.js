@@ -1,6 +1,6 @@
 /* Panel → Tarifario de bodas. Edita fotos, textos, precios, paquetes (y los servicios de cada uno),
    servicios adicionales, video, cotizador, promociones, condiciones y contacto.
-   Todo se guarda con «Guardar y publicar» y aparece en /tarifario/ en menos de un minuto. */
+   Todo se guarda con «Guardar y publicar» y aparece en /cotizador/ en menos de un minuto. */
 (() => {
   'use strict';
   const $ = (s, c = document) => c.querySelector(s), $$ = (s, c = document) => [...c.querySelectorAll(s)];
@@ -96,8 +96,8 @@
   /* ---------------------------------------------------------------- pestañas */
   function viewTab() {
     const T = W;
-    if (tab === 'portada') return card('Portada del tarifario', imgField('hero.image', 'Foto de portada', { focal: 'hero', hint: 'Mueve el encuadre para elegir qué parte de la foto se ve. Se recomienda una foto horizontal grande.' }) + heading('hero'),
-      { sub: 'Lo primero que ven sus clientes al abrir el tarifario.' })
+    if (tab === 'portada') return card('Portada del cotizador', imgField('hero.image', 'Foto de portada', { focal: 'hero', hint: 'Mueve el encuadre para elegir qué parte de la foto se ve. Se recomienda una foto horizontal grande.' }) + heading('hero'),
+      { sub: 'Lo primero que ven sus clientes al abrir el cotizador.' })
       + card('Introducción', heading('intro') + `<div class="ta-stats"><span class="field__label">Datos destacados (hasta 4)</span>${T.intro.stats.map((s, i) => `<div class="ta-stat">${fld(`intro.stats.${i}.title`, 'Título', { max: 40 })}${fld(`intro.stats.${i}.text`, 'Texto', { max: 90 })}<button class="icon-btn" type="button" data-list-act="del" data-list="intro.stats" data-i="${i}" aria-label="Quitar">${C.icon.trash}</button></div>`).join('')}
         ${T.intro.stats.length < 4 ? `<button class="btn btn--sm" type="button" data-list-act="add" data-list="intro.stats">${C.icon.plus} Agregar dato</button>` : ''}</div>`);
 
@@ -136,7 +136,7 @@
     if (tab === 'cotizador') {
       const b = T.builder, hours = []; for (let h = b.min_hours; h <= b.max_hours; h++) hours.push(h);
       return card('Cotizador personalizado', `
-        <div class="ta-switch${b.enabled ? ' is-on' : ''}">${chk('builder.enabled', 'Mostrar «Armar mi paquete» en el sitio', 'Apagado: los clientes solo cotizan paquetes establecidos, promociones y adicionales.')}</div>
+        <div class="ta-switch${b.enabled ? ' is-on' : ''}">${chk('builder.enabled', 'Mostrar «Armar mi paquete» en el sitio', b.enabled ? 'Activo: los clientes pueden armar su paquete desde cero.' : 'Apagado: los clientes solo cotizan paquetes establecidos, promociones y adicionales.')}</div>
         ${b.enabled ? '' : '<div class="notice notice--warn">Las tarifas por horas de abajo son la propuesta inicial de la maqueta y aún no están aprobadas. Revísalas y después activa el cotizador.</div>'}
         <div class="ta-grid3">${fld('builder.min_hours', 'Horas mínimas', { type: 'int', max: 2 })}${fld('builder.max_hours', 'Horas máximas', { type: 'int', max: 2 })}${fld('builder.default_hours', 'Horas seleccionadas al abrir', { type: 'int', max: 2 })}</div>
         <span class="field__label">Precio total por bloque de horas</span>
@@ -144,6 +144,8 @@
           <tbody>${hours.map(h => `<tr><th>${h} h</th>${['photo', 'video', 'combo'].map(k => `<td><span class="ta-money"><span>$</span><input data-k="builder.rates.${k}.${h - 1}" data-t="money" value="${b.rates[k][h - 1] ?? 0}" inputmode="numeric" aria-label="${k} ${h} horas"></span></td>`).join('')}</tr>`).join('')}</tbody></table></div>
         <p class="ta-sub">En fotografía + video las horas son compartidas: 6 horas = 6 horas de cobertura simultánea. Cada cámara adicional se suma aparte (pestaña «Video y cámaras»).</p>
         <div class="ta-grid2">${fld('builder.extra_hour_price', 'Hora extra de fotografía + video', { type: 'money' })}${fld('builder.extra_hour_max', 'Máximo de horas extra', { type: 'int', max: 1 })}</div>
+        <span class="field__label">Fotos de cada tipo de servicio</span>
+        <div class="ta-svcimgs">${imgField('builder.images.photo', 'Fotografía')}${imgField('builder.images.video', 'Video')}${imgField('builder.images.combo', 'Fotografía + video')}</div>
         ${fld('builder.focus_options', '¿Qué parte del evento? (una opción por renglón)', { type: 'lines', rows: 6, max: 70, hint: 'Solo describe el itinerario; no cambia el precio.' })}`)
         + card('Anticipo', fld('deposit_pct', 'Porcentaje de anticipo', { type: 'int', max: 3, hint: 'El sitio calcula el anticipo estimado con este porcentaje.' }))
         + card('Textos de la sección', heading('builder'));
@@ -177,8 +179,8 @@
   /* ---------------------------------------------------------------- pintar */
   function paint() {
     const y = scrollY;
-    root.innerHTML = `<div class="vhead"><div class="vhead__title"><h1>Tarifario de bodas</h1><p class="vhead__sub">Fotos, precios, paquetes y promociones de <a href="../tarifario/index.html" target="_blank" rel="noopener">tu página de tarifario</a>. Al guardar se publica en el sitio.</p></div>
-        <div class="actions"><a class="btn" href="../tarifario/index.html" target="_blank" rel="noopener">${C.icon.eye} Ver tarifario</a></div></div>
+    root.innerHTML = `<div class="vhead"><div class="vhead__title"><h1>Cotizador de precios y paquetes</h1><p class="vhead__sub">Fotos, precios, paquetes y promociones de <a href="../cotizador/index.html" target="_blank" rel="noopener">tu página del cotizador</a>. Al guardar se publica en el sitio.</p></div>
+        <div class="actions"><a class="btn" href="../cotizador/index.html" target="_blank" rel="noopener">${C.icon.eye} Ver cotizador</a></div></div>
       <nav class="ta-tabs" aria-label="Partes del tarifario">${TABS.map(([k, t]) => `<a href="#/tarifario/${k}" class="${k === tab ? 'is-on' : ''}"${k === tab ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>
       <div class="ta-body">${viewTab()}</div>
       <div class="ta-save${dirty() ? ' is-dirty' : ''}" id="ta-save"><span class="ta-save__msg">${dirty() ? 'Tienes cambios sin guardar' : (W.updated_at ? 'Todo guardado · ' + new Date(W.updated_at).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' }) : 'Contenido inicial (aún sin guardar)')}</span>
@@ -336,7 +338,7 @@
     try {
       const r = await C.api('PUT', 'admin/tarifario', { tarifario: W });
       W = r.tarifario; base = JSON.stringify(W);
-      C.toast('Tarifario guardado y publicado. En menos de un minuto se ve en el sitio.', 'ok');
+      C.toast('Cotizador guardado y publicado. En menos de un minuto se ve en el sitio.', 'ok');
     } catch (e) { C.fail(e); }
     finally { saving = false; paint(); }
   }
@@ -345,7 +347,7 @@
   async function view(main, ctx, t) {
     C = ctx; tab = TABS.some(x => x[0] === t) ? t : 'portada';
     // Contenedor propio: sus eventos desaparecen al cambiar a otra vista del panel.
-    main.innerHTML = '<div class="ta"><p class="muted">Cargando el tarifario…</p></div>';
+    main.innerHTML = '<div class="ta"><p class="muted">Cargando el cotizador…</p></div>';
     root = main.firstElementChild;
     if (!W) {
       const r = await C.api('GET', 'admin/tarifario');

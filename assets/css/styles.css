@@ -370,3 +370,12 @@ html{overflow-x:clip}
 /* Captura instantánea de cada invitación (la real aparece encima al cargar) */
 .ix__poster{position:absolute;inset:0;z-index:0;width:100%;height:100%;object-fit:cover;object-position:50% 0;display:block;background:#f4ece8}
 .ix__screen iframe{z-index:1}
+
+/* Cotizador: acceso en el encabezado y en la portada */
+.hdr-quote{display:inline-flex;align-items:center;min-height:40px;margin-right:10px;padding:0 18px;border:1px solid var(--accent-dark);color:var(--black);font-size:12px;font-weight:400;letter-spacing:2.6px;text-transform:uppercase;white-space:nowrap;transition:background .25s,color .25s}
+.hdr-quote:hover,.hdr-quote:focus-visible{background:var(--accent);border-color:var(--accent);color:var(--black)}
+.btn-access--quote{background:var(--accent);border-color:var(--accent);color:var(--black);font-weight:400}
+.btn-access--quote:hover,.btn-access--quote:focus-visible{background:#fff;border-color:#fff;color:var(--black)}
+@media (max-width:1024px){.hdr-quote{margin-right:4px;padding:0 12px;font-size:11px;letter-spacing:1.8px}}
+/* En celular el logo ocupa el encabezado: el acceso queda en la portada y en el menú. */
+@media (max-width:600px){.hdr-quote{display:none}}

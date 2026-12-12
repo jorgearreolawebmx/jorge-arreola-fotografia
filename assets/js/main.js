@@ -26,12 +26,12 @@
   const INVITA = { url: 'https://invitaxalapa.jorge-arreola-fotografia.com/', label: 'Invitaciones digitales' };
   function menuItems(list) {
     return list.map(([id, t]) => `<li><a href="${catPage(id)}">${esc(t)}.</a></li>`).join('') +
-      `<li><a href="${anchor('video')}">Video.</a></li><li><a class="menu__tarifario" href="${p('tarifario/index.html')}">Tarifario.</a></li><li><a class="menu__invita" href="${INVITA.url}" target="_blank" rel="noopener">${INVITA.label}.</a></li><li><a href="${p('contacto/index.html')}">Contacto.</a></li>`;
+      `<li><a href="${anchor('video')}">Video.</a></li><li><a class="menu__tarifario" href="${p('cotizador/index.html')}">Cotizador.</a></li><li><a class="menu__invita" href="${INVITA.url}" target="_blank" rel="noopener">${INVITA.label}.</a></li><li><a href="${p('contacto/index.html')}">Contacto.</a></li>`;
   }
   $('#site-header').innerHTML = `<header class="hdr" id="hdr"><div class="hdr__in">
     <ul class="social">${(S.social || []).map(s => `<li><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.name)}</a></li>`).join('')}</ul>
     <a class="logo" href="${p('index.html')}" aria-label="${esc(S.brand)}, inicio">${logo('n', S.brand)}</a>
-    <div class="hdr__end"><a class="shutter-link" href="${p('panel/index.html')}" aria-label="Acceso del fotógrafo" title="Acceso del fotógrafo"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M14.31 8l5.74 9.94M9.69 8h11.48M7.38 12l5.74-9.94M9.69 16L3.95 6.06M14.31 16H2.83M16.62 12l-5.74 9.94"/></svg></a>
+    <div class="hdr__end"><a class="hdr-quote" href="${p('cotizador/index.html')}">Cotizar</a><a class="shutter-link" href="${p('panel/index.html')}" aria-label="Acceso del fotógrafo" title="Acceso del fotógrafo"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M14.31 8l5.74 9.94M9.69 8h11.48M7.38 12l5.74-9.94M9.69 16L3.95 6.06M14.31 16H2.83M16.62 12l-5.74 9.94"/></svg></a>
     <button class="menubtn" type="button" aria-haspopup="dialog" aria-controls="menu" aria-expanded="false">Menu-Photo</button></div></div></header>`;
   const menu = document.createElement('div');
   menu.id = 'menu'; menu.className = 'menu'; menu.hidden = true;
@@ -41,11 +41,11 @@
     <nav aria-label="Menú principal"><ul id="menu-list">${menuItems(secs)}</ul>${accessHtml('access')}</nav></div>`;
   B.append(menu);
   $('#site-footer').innerHTML = `<footer class="ftr"><div class="ftr__logo"><a href="${p('index.html')}" aria-label="${esc(S.brand)}, inicio">${logo('n', S.brand)}</a></div>
-    <div class="ftr__in"><nav aria-label="Pie de página"><ul>${['fifteen', 'portrait', 'wedding'].map(k => `<li><a href="${p(k + '/index.html')}">${k}.</a></li>`).join('')}<li><a href="${p('tarifario/index.html')}">tarifario.</a></li><li><a href="${p('contacto/index.html')}">Contacto.</a></li></ul></nav>
+    <div class="ftr__in"><nav aria-label="Pie de página"><ul>${['fifteen', 'portrait', 'wedding'].map(k => `<li><a href="${p(k + '/index.html')}">${k}.</a></li>`).join('')}<li><a href="${p('cotizador/index.html')}">cotizador.</a></li><li><a href="${p('contacto/index.html')}">Contacto.</a></li></ul></nav>
     <div>${accessHtml('ftr__access')}<p style="margin-top:14px"><a href="${waUrl}" target="_blank" rel="noopener">WhatsApp ${esc(S.phoneDisplay)}</a> · <a href="mailto:${esc(S.email)}" style="text-transform:none">${esc(S.email)}</a><br>All Rights Reserved © ${years}${S.credit ? '<br>' + esc(S.credit) : ''}</p></div>
     <a class="up" href="#" aria-label="Volver arriba"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M5 15l7-7 7 7" stroke="currentColor" stroke-width="1.4" fill="none"/></svg></a></div></footer>`;
 
-  const ia = $('#intro-access'); if (ia) ia.outerHTML = accessHtml('access');
+  const ia = $('#intro-access'); if (ia) ia.outerHTML = accessHtml('access').replace('<div class="access">', `<div class="access"><a class="btn-access btn-access--quote" href="${p('cotizador/index.html')}">Cotizar precios y paquetes <span aria-hidden="true">↗</span></a>`);
   const hdr = $('#hdr'), btn = $('.menubtn');
   let last;
   const openMenu = () => { last = document.activeElement; menu.hidden = false; B.classList.add('lock'); btn.setAttribute('aria-expanded', 'true'); requestAnimationFrame(() => { menu.classList.add('is-open'); $('.menu__close', menu).focus(); }); };
@@ -133,8 +133,8 @@
   let galleryLib = null;
   const loadGalleryLib = () => galleryLib || (galleryLib = new Promise((ok, fail) => {
     if (window.JAGallery) return ok();
-    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = p('assets/css/galeria.css?v=10'); document.head.append(css);
-    const js = document.createElement('script'); js.src = p('assets/js/galeria.js?v=10'); js.onload = () => ok(); js.onerror = fail; document.head.append(js);
+    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = p('assets/css/galeria.css?v=11'); document.head.append(css);
+    const js = document.createElement('script'); js.src = p('assets/js/galeria.js?v=11'); js.onload = () => ok(); js.onerror = fail; document.head.append(js);
   }));
   const getJson = async (path, ms = 9000) => {
     const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms);

@@ -20,7 +20,7 @@
   const ARROW = '<span aria-hidden="true">↗</span>';
 
   let T = null;                 // tarifario
-  const st = { mode: 'package', pkg: '', promo: '', service: 'photo', hours: 3, focus: '', level: 'basic', cams: 1, res: 'standard', xh: 0, extras: new Set() };
+  const st = { mode: '', pkg: '', promo: '', service: 'photo', hours: 3, focus: '', level: 'basic', cams: 1, res: 'standard', xh: 0, extras: new Set() };
 
   /* ---------------------------------------------------------------- datos */
   async function load() {
@@ -50,7 +50,7 @@
   function render() {
     const pk = activePackages(), ex = activeExtras(), pr = activePromos(), h = T.hero, c = T.contact;
     let n = 0;
-    const nav = [['paquetes', 'Paquetes', pk.length], ['cotizador', 'Cotizador', 1], ['promociones', 'Promociones', pr.length], ['extras', 'Adicionales', ex.length], ['contratacion', 'Contratación', T.terms.length]].filter(x => x[2]);
+    const nav = [['paquetes', 'Paquetes', pk.length], ['cotizador', 'Cotizar', 1], ['promociones', 'Promociones', pr.length], ['extras', 'Adicionales', ex.length], ['contratacion', 'Contratación', T.terms.length]].filter(x => x[2]);
     $('#content').innerHTML = `
     <section class="tf-hero" id="inicio-tarifario">
       <div class="tf-hero__bg" style="background-image:url('${esc(img(h.image))}');background-position:${h.pos_x}% ${h.pos_y}%"></div>
@@ -112,7 +112,7 @@
     <section class="tf-sec tf-builder" id="cotizador">${head(T.builder, ++n)}
       <div class="tf-bgrid">
         <div class="tf-controls" id="tf-controls"></div>
-        <aside class="tf-sum" id="tf-sum" aria-live="polite"></aside>
+        <aside class="tf-ticket" id="tf-sum" aria-live="polite"></aside>
       </div>
       <div class="tf-client" id="tf-client" hidden>
         <div class="tf-client__head"><div><p class="tf-eyebrow">Su cotización</p><h3>Unos datos para preparar <em>su propuesta.</em></h3></div><button class="tf-x" type="button" data-act="close-client" aria-label="Cerrar">×</button></div>
@@ -175,8 +175,18 @@
   }
 
   /* ---------------------------------------------------------------- cotizador */
-  const SERVICES = { photo: ['Fotografía', 'Fotografía profesional Full Frame.', '✳'], video: ['Video', 'Producción de una o varias cámaras.', '▶'], combo: ['Fotografía + video', 'Ambos servicios durante las mismas horas.', '✳ + ▶'] };
+  const SERVICES = { photo: ['Fotografía', 'Fotografía profesional Full Frame', 'cam'], video: ['Video', 'Una o varias cámaras de video', 'vid'], combo: ['Fotografía + video', 'Ambos, durante las mismas horas', 'both'] };
   const serviceLabel = s => ({ photo: 'Fotografía profesional Full Frame', video: 'Video', combo: 'Fotografía + video' })[s];
+  const ICO = {
+    cam: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l1.6-2h6.8L17 8h3v11H4z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><circle cx="12" cy="13.2" r="3.4" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>',
+    vid: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="13" height="10" rx="1" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M16 10.5l5-3v9l-5-3" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>',
+    check: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+  };
+  ICO.both = `<span class="tf-ico2">${ICO.cam}${ICO.vid}</span>`;
+  const camRow = n => `<span class="tf-cams" aria-hidden="true">${Array.from({ length: n }, (_, i) => `<i class="${i ? 'is-extra' : ''}">${ICO.vid}</i>`).join('')}</span>`;
+  const stepper = (key, val, min, max, label) => `<div class="tf-stepper" role="group" aria-label="${esc(label)}">
+      <button type="button" data-step="${key}" data-d="-1" aria-label="Menos"${val <= min ? ' disabled' : ''}>−</button><output>${val}</output>
+      <button type="button" data-step="${key}" data-d="1" aria-label="Más"${val >= max ? ' disabled' : ''}>+</button></div>`;
 
   function renderControls() {
     const b = T.builder, pk = activePackages(), ex = activeExtras(), on = builderOn();
@@ -184,35 +194,58 @@
     if (!on && st.mode === 'custom') st.mode = 'package';
     st.hours = Math.min(b.max_hours, Math.max(b.min_hours, st.hours || b.default_hours));
     if (!st.focus) st.focus = b.focus_options[0] || '';
-    const hoursOpts = []; for (let h = b.min_hours; h <= b.max_hours; h++) hoursOpts.push(h);
-    const step = (num, title, sub, body, attrs = '') => `<div class="tf-step"${attrs}><div class="tf-step__h"><span>${pad(num)}</span><div><h3>${title}</h3>${sub ? `<p>${sub}</p>` : ''}</div></div>${body}</div>`;
-    let k = 0;
-    const tabs = on ? `<div class="tf-tabs" role="tablist" aria-label="Tipo de cotización">
-        <button type="button" role="tab" data-mode="package" aria-selected="${st.mode !== 'custom'}">Paquete establecido</button>
-        <button type="button" role="tab" data-mode="custom" aria-selected="${st.mode === 'custom'}">Armar mi paquete</button></div>` : '';
-    const promoBox = st.mode === 'promo' ? (() => { const p = T.promotions.find(x => x.id === st.promo); return p ? `<div class="tf-chosen"><span class="tf-tag tf-tag--inline">Promoción</span><strong>${esc(p.title)}</strong><button class="tf-link" type="button" data-mode="package">Cambiar a un paquete</button></div>` : ''; })() : '';
-    const pkgStep = step(++k, 'Elijan su paquete', 'Precios publicados en el tarifario.', `<div class="tf-choices tf-choices--pkg">${pk.map(p => `
-        <label class="tf-choice"><input type="radio" name="tf-pkg" value="${esc(p.id)}"${st.pkg === p.id && st.mode === 'package' ? ' checked' : ''}><span class="tf-choice__t">${esc(p.name)}</span><small>${esc(p.category)}</small><em>${p.price === null ? esc(p.price_text || 'A cotizar') : money(p.price)}</em></label>`).join('')}</div>`);
+    const step = (id, title, sub, body, attrs = '') => `<section class="tf-step" id="tf-step-${id}"${attrs}><header class="tf-step__h"><span class="tf-step__n"></span><div><h3>${title}</h3>${sub ? `<p>${sub}</p>` : ''}</div></header>${body}</section>`;
+    const custom = st.mode === 'custom';
+
+    const modes = on ? `<div class="tf-modes" role="tablist" aria-label="¿Cómo quieren cotizar?">
+        <button type="button" role="tab" class="tf-mode" data-mode="custom" aria-selected="${custom}"><span class="tf-mode__bg" style="background-image:url('${esc(img(b.images.combo))}')"></span>
+          <span class="tf-mode__in"><small>A su medida</small><strong>Armar mi paquete</strong><em>Elijan servicio, horas y extras</em></span><span class="tf-mode__ok">${ICO.check}</span></button>
+        <button type="button" role="tab" class="tf-mode" data-mode="package" aria-selected="${!custom}"><span class="tf-mode__bg" style="background-image:url('${esc(img((pk.find(p => p.featured) || pk[0] || {}).image || b.images.photo))}')"></span>
+          <span class="tf-mode__in"><small>Precio cerrado</small><strong>Paquetes listos</strong><em>${pk.length} paquetes con todo incluido</em></span><span class="tf-mode__ok">${ICO.check}</span></button></div>` : '';
+
+    const promo = st.mode === 'promo' ? T.promotions.find(x => x.id === st.promo) : null;
+    const promoBox = promo ? `<div class="tf-chosen">${promo.image ? `<span class="tf-chosen__img" style="background-image:url('${esc(img(promo.image))}')"></span>` : ''}<div><span class="tf-tag tf-tag--inline">Promoción elegida</span><strong>${esc(promo.title)}</strong></div><button class="tf-link" type="button" data-mode="package">Ver paquetes</button></div>` : '';
+
+    const pkgStep = step('paquete', 'Elijan su paquete', 'Precio cerrado con todo lo que incluye.', `<div class="tf-pkpick">${pk.map(p => `
+        <label class="tf-pk"><input type="radio" name="tf-pkg" value="${esc(p.id)}"${st.pkg === p.id && st.mode === 'package' ? ' checked' : ''}>
+          <span class="tf-pk__img"${p.image ? ` style="background-image:url('${esc(img(p.image))}')"` : ''}></span>
+          <span class="tf-pk__txt"><small>${esc(p.category)}</small><strong>${esc(p.name)}</strong><span>${p.items.length} servicios incluidos</span></span>
+          <em>${p.price === null ? esc(p.price_text || 'A cotizar') : money(p.price)}</em><span class="tf-ok">${ICO.check}</span></label>`).join('')}</div>`);
+
+    const range = (b.max_hours - b.min_hours) || 1, pct = ((st.hours - b.min_hours) / range) * 100;
+    const rate = (b.rates[st.service] || [])[st.hours - 1] || 0;
     const customSteps = on ? [
-      step(++k, '¿Qué servicio necesitan?', 'Elijan una modalidad de cobertura.', `<div class="tf-choices">${Object.entries(SERVICES).map(([v, [t, s, i]]) => `
-        <label class="tf-choice"><input type="radio" name="tf-svc" value="${v}"${st.service === v ? ' checked' : ''}><span class="tf-choice__i" aria-hidden="true">${i}</span><span class="tf-choice__t">${t}</span><small>${s}</small></label>`).join('')}</div>
-        <p class="tf-info"><span>i</span>Al contratar fotografía y video juntos las horas son compartidas: ${st.hours} horas significan ${st.hours} horas de cobertura simultánea, no ${st.hours} horas por cada servicio.</p>`),
-      step(++k, 'Definan la duración', 'Los bloques más largos tienen una tarifa promedio por hora más conveniente.', `<div class="tf-row">
-        <label class="tf-field"><span>Horas de cobertura</span><select id="tf-hours">${hoursOpts.map(h => `<option value="${h}"${h === st.hours ? ' selected' : ''}>${h} ${h === 1 ? 'hora' : 'horas'}</option>`).join('')}</select></label>
-        ${b.focus_options.length ? `<label class="tf-field"><span>¿Qué parte del evento?</span><select id="tf-focus">${b.focus_options.map(f => `<option${f === st.focus ? ' selected' : ''}>${esc(f)}</option>`).join('')}</select></label>` : ''}</div>`),
-      step(++k, 'Nivel de producción de video', 'Aparece cuando contratan video.', `<div class="tf-choices tf-choices--2">
-        <label class="tf-choice"><input type="radio" name="tf-lvl" value="basic"${st.level === 'basic' ? ' checked' : ''}><span class="tf-choice__t">${esc(T.video.basic.title)}</span><small>${esc(T.video.basic.description)}</small></label>
-        <label class="tf-choice"><input type="radio" name="tf-lvl" value="pro"${st.level === 'pro' ? ' checked' : ''}><span class="tf-choice__t">${esc(T.video.pro.title)}</span><small>${esc(T.video.pro.description)}</small></label></div>
-        <div class="tf-row" data-show="pro"><label class="tf-field"><span>${esc(T.video.camera_label)}s</span><select id="tf-cams">${Array.from({ length: T.video.camera_max }, (_, i) => i + 1).map(c => `<option value="${c}"${c === st.cams ? ' selected' : ''}>${c} ${c === 1 ? 'adicional' : 'adicionales'} · +${money(c * T.video.camera_price)}</option>`).join('')}</select></label></div>
-        ${activeRes().length ? `<div class="tf-row"><label class="tf-field"><span>Resolución de grabación y entrega</span><select id="tf-res"><option value="standard">Resolución estándar</option>${activeRes().map(r => `<option value="${esc(r.id)}"${st.res === r.id ? ' selected' : ''}>${esc(r.label)} · ${r.price === null ? 'suplemento a cotizar' : '+' + money(r.price)}</option>`).join('')}</select></label></div>` : ''}`, ' data-show="video"'),
-      ...(b.extra_hour_price && b.extra_hour_max ? [step(++k, 'Horas extra de fotografía + video', `${money(b.extra_hour_price)} MXN por hora adicional.`, `<div class="tf-row"><label class="tf-field"><span>Horas extra</span><select id="tf-xh">${Array.from({ length: b.extra_hour_max + 1 }, (_, i) => i).map(h => `<option value="${h}"${h === st.xh ? ' selected' : ''}>${h ? `${h} ${h === 1 ? 'hora extra' : 'horas extra'} · +${money(h * b.extra_hour_price)}` : 'Sin horas extra'}</option>`).join('')}</select></label></div>`, ' data-show="combo"')] : [])
+      step('servicio', '¿Qué desean contratar?', 'Toda la fotografía se realiza con cámaras profesionales Full Frame.', `<div class="tf-svc">${Object.entries(SERVICES).map(([v, [t, s, i]]) => `
+        <label class="tf-svc__c"><input type="radio" name="tf-svc" value="${v}"${st.service === v ? ' checked' : ''}>
+          <span class="tf-svc__bg" style="background-image:url('${esc(img(b.images[v]))}')"></span>
+          <span class="tf-svc__in"><span class="tf-svc__ico">${ICO[i]}</span><strong>${t}</strong><small>${s}</small><em>desde ${money((b.rates[v] || [])[b.min_hours - 1] || 0)}</em></span><span class="tf-ok">${ICO.check}</span></label>`).join('')}</div>`),
+      step('horas', 'Duración de la cobertura', st.service === 'combo' ? 'Horas compartidas: fotografía y video trabajan al mismo tiempo.' : 'Mientras más horas, menor el precio promedio por hora.', `
+        <div class="tf-dur">
+          <div class="tf-dur__big"><strong>${st.hours}</strong><span>${st.hours === 1 ? 'hora' : 'horas'}${st.service === 'combo' ? '<br>compartidas' : ''}</span></div>
+          <div class="tf-dur__ctl">
+            <div class="tf-dur__row"><button type="button" class="tf-round" data-step="hours" data-d="-1" aria-label="Menos horas"${st.hours <= b.min_hours ? ' disabled' : ''}>−</button>
+              <input type="range" id="tf-hours" min="${b.min_hours}" max="${b.max_hours}" step="1" value="${st.hours}" style="--p:${pct}%" aria-label="Horas de cobertura">
+              <button type="button" class="tf-round" data-step="hours" data-d="1" aria-label="Más horas"${st.hours >= b.max_hours ? ' disabled' : ''}>+</button></div>
+            <div class="tf-dur__ticks" aria-hidden="true">${Array.from({ length: b.max_hours - b.min_hours + 1 }, (_, i) => `<span class="${b.min_hours + i === st.hours ? 'is-on' : ''}">${b.min_hours + i}</span>`).join('')}</div>
+            <p class="tf-dur__price"><strong>${money(rate)}</strong> por la cobertura · ≈ ${money(Math.round(rate / st.hours))} por hora</p>
+          </div>
+        </div>
+        ${b.focus_options.length ? `<p class="tf-mini">¿Qué parte del evento cubrimos?</p><div class="tf-chips">${b.focus_options.map(f => `<label class="tf-chip"><input type="radio" name="tf-focus" value="${esc(f)}"${f === st.focus ? ' checked' : ''}><span>${esc(f)}</span></label>`).join('')}</div>` : ''}`),
+      step('video', 'Producción de video', 'El alcance depende de cuántas cámaras y operadores graban.', `<div class="tf-lvls">
+          <label class="tf-lvl"><input type="radio" name="tf-lvl" value="basic"${st.level === 'basic' ? ' checked' : ''}>${camRow(1)}<strong>${esc(T.video.basic.title)}</strong><small>${esc(T.video.basic.description)}</small><em>Incluido</em><span class="tf-ok">${ICO.check}</span></label>
+          <label class="tf-lvl"><input type="radio" name="tf-lvl" value="pro"${st.level === 'pro' ? ' checked' : ''}>${camRow(1 + (st.level === 'pro' ? st.cams : 2))}<strong>${esc(T.video.pro.title)}</strong><small>${esc(T.video.pro.description)}</small><em>+${money(T.video.camera_price)} por cámara</em><span class="tf-ok">${ICO.check}</span></label></div>
+        <div class="tf-line" data-show="pro"><div><strong>${esc(T.video.camera_label)}s</strong><small>Cada una con su operador · hasta ${T.video.camera_max}</small></div>${stepper('cams', st.cams, 1, T.video.camera_max, T.video.camera_label)}<em>+${money(st.cams * T.video.camera_price)}</em></div>
+        ${activeRes().length ? `<p class="tf-mini">Resolución de grabación y entrega</p><div class="tf-chips"><label class="tf-chip"><input type="radio" name="tf-res" value="standard"${st.res === 'standard' ? ' checked' : ''}><span>Estándar · incluida</span></label>${activeRes().map(r => `<label class="tf-chip"><input type="radio" name="tf-res" value="${esc(r.id)}"${st.res === r.id ? ' checked' : ''}><span>${esc(r.label.replace(/^Grabación y entrega\s*/i, ''))} · ${r.price === null ? 'a cotizar' : '+' + money(r.price)}</span></label>`).join('')}</div>` : ''}`, ' data-show="video"'),
+      ...(b.extra_hour_price && b.extra_hour_max ? [step('extra-horas', 'Horas extra', 'Para fiestas que se alargan: fotografía y video juntos.', `<div class="tf-line"><div><strong>Horas extra foto + video</strong><small>${money(b.extra_hour_price)} por hora</small></div>${stepper('xh', st.xh, 0, b.extra_hour_max, 'Horas extra')}<em>${st.xh ? '+' + money(st.xh * b.extra_hour_price) : 'Sin horas extra'}</em></div>`, ' data-show="combo"')] : [])
     ] : [];
-    const extrasStep = ex.length ? step(++k, 'Agreguen servicios adicionales', 'Seleccionen solamente lo que desean incluir.', `<div class="tf-extras-pick">${ex.map(x => `
-        <label class="tf-check"><input type="checkbox" value="${esc(x.id)}"${st.extras.has(x.id) ? ' checked' : ''}><span><strong>${esc(x.name)}</strong><small>${esc(x.detail)}</small></span><em>${x.price === null ? 'A cotizar' : '+' + money(x.price)}</em></label>`).join('')}</div>`) : '';
-    $('#tf-controls').innerHTML = tabs + promoBox + `<div data-pane="package"${st.mode === 'custom' ? ' hidden' : ''}>${st.mode === 'promo' ? '' : pkgStep}</div>` +
-      (on ? `<div data-pane="custom"${st.mode === 'custom' ? '' : ' hidden'}>${customSteps.join('')}</div>` : '') + extrasStep +
+
+    const extrasStep = ex.length ? step('extras', 'Complementen su paquete', 'Toquen los que quieran sumar.', `<div class="tf-xpick">${ex.map(x => `
+        <label class="tf-xc"><input type="checkbox" value="${esc(x.id)}"${st.extras.has(x.id) ? ' checked' : ''}>${x.image ? `<span class="tf-xc__img" style="background-image:url('${esc(img(x.image))}')"></span>` : ''}
+          <span class="tf-xc__txt"><strong>${esc(x.name)}</strong><small>${esc(x.detail)}</small></span><em>${x.price === null ? 'A cotizar' : '+' + money(x.price)}</em><span class="tf-switch" aria-hidden="true"></span></label>`).join('')}</div>`) : '';
+
+    const steps = custom ? customSteps : [st.mode === 'promo' ? '' : pkgStep];
+    $('#tf-controls').innerHTML = modes + promoBox + `<nav class="tf-prog" aria-label="Pasos"></nav>` + steps.join('') + extrasStep +
       (on ? '' : `<p class="tf-info"><span>i</span>¿Necesitan una cobertura diferente? Escríbannos por WhatsApp y armamos una propuesta a su medida.</p>`);
-    // Renumera los pasos visibles.
     syncVisibility();
   }
 
@@ -221,7 +254,10 @@
     $$('[data-show="video"]', c).forEach(n => n.hidden = st.service === 'photo');
     $$('[data-show="pro"]', c).forEach(n => n.hidden = st.level !== 'pro');
     $$('[data-show="combo"]', c).forEach(n => n.hidden = st.service !== 'combo');
-    let i = 0; $$('.tf-step', c).forEach(s => { if (!s.hidden && !s.closest('[hidden]')) $('.tf-step__h > span', s).textContent = pad(++i); });
+    const vis = $$('.tf-step', c).filter(s => !s.hidden);
+    vis.forEach((s, i) => { $('.tf-step__n', s).textContent = pad(i + 1); });
+    const prog = $('.tf-prog', c);
+    if (prog) prog.innerHTML = vis.length > 1 ? vis.map((s, i) => `<a href="#${s.id}"><span>${pad(i + 1)}</span>${esc($('h3', s).textContent.replace(/^¿|\?$/g, ''))}</a>`).join('') : '';
   }
 
   function compute() {
@@ -278,18 +314,30 @@
     return { rows, total, deposit, pending, title, items };
   }
 
+  let shownTotal = null;
+  function countTo(el, to, suffix) {
+    const from = shownTotal ?? to; shownTotal = to;
+    if (reduce || from === to) { el.textContent = money(to) + suffix; return; }
+    const t0 = performance.now(), d = 450;
+    const tick = t => { const k = Math.min(1, (t - t0) / d), e = 1 - Math.pow(1 - k, 3); el.textContent = money(Math.round(from + (to - from) * e)) + suffix; if (k < 1) requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+  }
   function update() {
     syncVisibility();
     const q = compute(), mark = q.pending.length ? '*' : '';
     const onlyPending = q.total === 0 && q.pending.length;
-    $('#tf-sum').innerHTML = `<div class="tf-sum__top"><span>Su propuesta</span><span class="tf-dot"></span></div><h3>Resumen de cotización</h3>
-      <dl class="tf-sum__rows">${q.rows.map(([a, v]) => `<div><dt>${esc(a)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
-      <div class="tf-sum__total"><span>Subtotal estimado</span><strong>${onlyPending ? 'Por confirmar' : money(q.total) + mark}</strong></div>
-      ${T.deposit_pct ? `<div class="tf-sum__dep"><span>Anticipo del ${T.deposit_pct}%</span><strong>${onlyPending ? 'Por confirmar' : money(q.deposit) + mark}</strong></div>` : ''}
-      <p class="tf-sum__note">${q.pending.length ? `*Sin incluir: ${esc(q.pending.join(', '))} (a cotizar). El anticipo final se calcula al cerrar la cotización.` : 'Cotización estimada, sujeta a disponibilidad de fecha y confirmación de los detalles del evento.'}</p>
-      <button class="tf-btn tf-btn--solid tf-btn--full" type="button" data-act="open-client">Preparar mi cotización ${ARROW}</button>
-      <button class="tf-link" type="button" data-act="reset">Restablecer selección</button>
-      <p class="tf-sum__ff">La fotografía se realiza siempre con equipo profesional Full Frame.</p>`;
+    const d = new Date();
+    $('#tf-sum').innerHTML = `<div class="tf-ticket__top"><span>JA · Cotización</span><span>${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}</span></div>
+      <h3>Su propuesta</h3><p class="tf-ticket__sub">${esc(q.title)}</p>
+      <ul class="tf-ticket__rows">${q.rows.filter(r => !/^(Paquete|Promoción|Servicio)$/.test(r[0])).map(([a, v]) => `<li><span>${esc(a)}</span><i></i><b>${esc(v)}</b></li>`).join('')}</ul>
+      <div class="tf-ticket__cut" aria-hidden="true"></div>
+      <div class="tf-ticket__total"><span>Total estimado</span><strong id="tf-total">${onlyPending ? 'Por confirmar' : money(q.total) + mark}</strong></div>
+      ${T.deposit_pct ? `<div class="tf-ticket__dep"><span>Anticipo para apartar la fecha · ${T.deposit_pct}%</span><b>${onlyPending ? 'Por confirmar' : money(q.deposit) + mark}</b></div>` : ''}
+      <p class="tf-ticket__note">${q.pending.length ? `*Sin incluir: ${esc(q.pending.join(', '))} (a cotizar).` : 'Precio estimado, sujeto a disponibilidad de la fecha.'}</p>
+      <button class="tf-btn tf-btn--dark tf-btn--full" type="button" data-act="open-client">Solicitar esta cotización ${ARROW}</button>
+      <button class="tf-link" type="button" data-act="reset">Empezar de nuevo</button>
+      <p class="tf-ticket__ff">${ICO.cam} Fotografía siempre con equipo Full Frame</p>`;
+    if (!onlyPending) countTo($('#tf-total'), q.total, mark); else shownTotal = null;
     const bar = $('#tf-bar-total'); if (bar) bar.textContent = onlyPending ? 'Por confirmar' : money(q.total) + mark;
   }
 
@@ -383,6 +431,14 @@
   function bind() {
     const content = $('#content');
     content.addEventListener('click', async e => {
+      const sb = e.target.closest('[data-step]');
+      if (sb) {
+        const k = sb.dataset.step, dlt = Number(sb.dataset.d), b = T.builder;
+        if (k === 'hours') st.hours = Math.min(b.max_hours, Math.max(b.min_hours, st.hours + dlt));
+        if (k === 'cams') st.cams = Math.min(T.video.camera_max, Math.max(1, st.cams + dlt));
+        if (k === 'xh') st.xh = Math.min(b.extra_hour_max, Math.max(0, st.xh + dlt));
+        keep(renderControls, sb); update(); return;
+      }
       const t = e.target.closest('[data-pkg],[data-promo],[data-mode],[data-act]');
       if (!t) return;
       if (t.dataset.pkg) {
@@ -396,11 +452,11 @@
         if (p && n && !n.value) n.value = `Me interesa la promoción: ${p.title}.`;
         return openClient();
       }
-      if (t.dataset.mode) { st.mode = t.dataset.mode; renderControls(); update(); return; }
+      if (t.dataset.mode) { st.mode = t.dataset.mode; keep(renderControls); update(); return; }
       const act = t.dataset.act;
       if (act === 'open-client') openClient();
       if (act === 'close-client') $('#tf-client').hidden = true;
-      if (act === 'reset') { Object.assign(st, { mode: 'package', pkg: '', promo: '', service: 'photo', hours: T.builder.default_hours, focus: '', level: 'basic', cams: 1, res: 'standard', xh: 0 }); st.extras.clear(); renderControls(); update(); toast('La selección se restableció.'); }
+      if (act === 'reset') { Object.assign(st, { mode: builderOn() ? 'custom' : 'package', pkg: '', promo: '', service: 'photo', hours: T.builder.default_hours, focus: '', level: 'basic', cams: 1, res: 'standard', xh: 0 }); st.extras.clear(); renderControls(); update(); toast('La selección se restableció.'); }
       if (act === 'wa') {
         const msg = encodeURIComponent(quoteLines().lines.join('\n')), num = T.contact.whatsapp || S.whatsapp || '';
         window.open(`https://wa.me/${num}?text=${msg}`, '_blank', 'noopener');
@@ -414,21 +470,43 @@
         toast('Cotización copiada.');
       }
     });
+    // Mientras arrastran el control de horas, el número y el precio cambian al instante.
+    content.addEventListener('input', e => {
+      if (e.target.id !== 'tf-hours') return;
+      st.hours = Number(e.target.value); liveHours(); update();
+    });
     content.addEventListener('change', e => {
       const t = e.target;
       if (t.name === 'tf-pkg') { st.mode = 'package'; st.pkg = t.value; }
-      else if (t.name === 'tf-svc') st.service = t.value;
-      else if (t.name === 'tf-lvl') st.level = t.value;
-      else if (t.id === 'tf-hours') { st.hours = Number(t.value); renderControls(); }
-      else if (t.id === 'tf-focus') st.focus = t.value;
-      else if (t.id === 'tf-cams') st.cams = Number(t.value);
-      else if (t.id === 'tf-res') st.res = t.value;
-      else if (t.id === 'tf-xh') st.xh = Number(t.value);
-      else if (t.closest('.tf-extras-pick')) { t.checked ? st.extras.add(t.value) : st.extras.delete(t.value); }
+      else if (t.name === 'tf-svc') { st.service = t.value; keep(renderControls); }
+      else if (t.name === 'tf-lvl') { st.level = t.value; keep(renderControls); }
+      else if (t.id === 'tf-hours') { st.hours = Number(t.value); keep(renderControls); }
+      else if (t.name === 'tf-focus') st.focus = t.value;
+      else if (t.name === 'tf-res') st.res = t.value;
+      else if (t.closest('.tf-xpick')) { t.checked ? st.extras.add(t.value) : st.extras.delete(t.value); }
       else return;
       update();
     });
     addEventListener('afterprint', () => { $('#tf-print').innerHTML = ''; });
+  }
+
+  /* Arrastrando el control de horas: solo se actualizan número, marcas y precio (sin volver a pintar). */
+  function liveHours() {
+    const c = $('#tf-step-horas'), b = T.builder; if (!c) return;
+    const rate = (b.rates[st.service] || [])[st.hours - 1] || 0, r = $('#tf-hours', c);
+    $('.tf-dur__big strong', c).textContent = st.hours;
+    $('.tf-dur__big span', c).innerHTML = (st.hours === 1 ? 'hora' : 'horas') + (st.service === 'combo' ? '<br>compartidas' : '');
+    $$('.tf-dur__ticks span', c).forEach(n => n.classList.toggle('is-on', Number(n.textContent) === st.hours));
+    $('.tf-dur__price', c).innerHTML = `<strong>${money(rate)}</strong> por la cobertura · ≈ ${money(Math.round(rate / st.hours))} por hora`;
+    r.style.setProperty('--p', ((st.hours - b.min_hours) / ((b.max_hours - b.min_hours) || 1)) * 100 + '%');
+    $$('[data-step="hours"]', c).forEach(n => { n.disabled = Number(n.dataset.d) < 0 ? st.hours <= b.min_hours : st.hours >= b.max_hours; });
+  }
+
+  /* Vuelve a pintar los controles sin que la página salte ni se pierda el foco. */
+  function keep(fn, btn, range) {
+    const y = scrollY, a = btn ? `[data-step="${btn.dataset.step}"][data-d="${btn.dataset.d}"]` : range ? '#tf-hours' : null;
+    fn(); scrollTo(0, y);
+    if (a) { const n = $(a); if (n && !n.disabled) n.focus({ preventScroll: true }); }
   }
 
   function reveal() {
@@ -451,7 +529,7 @@
   async function init() {
     T = await load();
     if (!T) { $('#content').innerHTML = '<section class="tf-sec"><p>No se pudo cargar el tarifario. Escríbenos por WhatsApp.</p></section>'; return; }
-    st.hours = T.builder.default_hours;
+    st.hours = T.builder.default_hours; st.mode = builderOn() ? 'custom' : 'package';
     render(); bind();
     if (location.hash) { const target = document.getElementById(location.hash.slice(1)); if (target) setTimeout(() => target.scrollIntoView(), 350); }
   }

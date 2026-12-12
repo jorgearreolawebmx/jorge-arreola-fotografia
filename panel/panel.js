@@ -148,7 +148,7 @@
     $('#side').innerHTML = `
       <a class="nav-link${r.type === 'home' ? ' is-active' : ''}" href="#/">Inicio</a>
       <a class="nav-link${r.type === 'library' ? ' is-active' : ''}" href="#/biblioteca">Biblioteca <span class="count">${libCount || ''}</span></a>
-      <a class="nav-link${r.type === 'tarifario' ? ' is-active' : ''}" href="#/tarifario">Tarifario de bodas</a>
+      <a class="nav-link${r.type === 'tarifario' ? ' is-active' : ''}" href="#/tarifario">Cotizador de precios</a>
       <div class="side__label"><span>Portafolio</span><span class="side__hint" title="Arrastra para cambiar el orden (en celular, mantén presionado)">arrastra para ordenar</span></div>
       <ul class="tree" data-sort="cat">${tree.categories.map(c => `
         <li data-sort-id="${esc(c.id)}"><div class="t-row${active('cat', c.id)}" data-drop="cat:${esc(c.id)}">${toggle('c:' + c.id, c.name)}
@@ -241,7 +241,7 @@
   addEventListener('hashchange', () => {
     // Cambios sin guardar en el tarifario: preguntar antes de salir (cambiar de pestaña dentro del tarifario no pierde nada).
     const leaving = lastHash.startsWith('#/tarifario') && !location.hash.startsWith('#/tarifario');
-    if (leaving && window.JATarifarioAdmin?.dirty() && !confirm('Tienes cambios sin guardar en el tarifario. ¿Salir sin guardarlos?')) { history.replaceState(null, '', lastHash); return; }
+    if (leaving && window.JATarifarioAdmin?.dirty() && !confirm('Tienes cambios sin guardar en el cotizador. ¿Salir sin guardarlos?')) { history.replaceState(null, '', lastHash); return; }
     if (leaving) window.JATarifarioAdmin?.discard();
     lastHash = location.hash;
   });

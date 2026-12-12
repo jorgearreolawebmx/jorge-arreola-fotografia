@@ -105,3 +105,7 @@
   .ta-tabs a{min-height:44px}
   .ta-items__list input,.field .ta-money input{font-size:16px}
 }
+
+.ta-svcimgs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:8px 0 16px}
+.ta-svcimgs .ta-img{grid-template-columns:1fr;margin:0}
+@media (max-width:900px){.ta-svcimgs{grid-template-columns:1fr}}

@@ -2,9 +2,9 @@
    Titulares en Cormorant Garamond; textos y controles en Roboto. Primero celular; escritorio en min-width.
    Animaciones solo con transform y opacity; se apagan con prefers-reduced-motion. */
 .cz,.cz-dlg,.cz-toast{--ink:#151515;--ivory:#F4EFE7;--ivory2:#EDE6DA;--paper:#FBF8F3;--gold:#D6B58A;--gold-d:#9B7A4E;--line:rgba(255,255,255,.13);--dline:rgba(21,21,21,.12);--soft:#B9B2A7;--dsoft:#5E5850;
-  --serif:'Cormorant Garamond',Georgia,'Times New Roman',serif;--ease:cubic-bezier(.2,.7,.2,1);--pad:clamp(18px,5vw,72px)}
-.cz{background:var(--ink);color:#EDE8E1;font-weight:300;overflow-x:clip}
-.cz-dlg{font-weight:300}
+  --serif:'Bodoni Moda','Didot','Bodoni 72',Georgia,serif;--sans:'Jost','Futura','Avenir Next','Helvetica Neue',sans-serif;--editorial:'Cormorant Garamond',Garamond,Georgia,serif;--ease:cubic-bezier(.2,.7,.2,1);--pad:clamp(18px,5vw,72px)}
+.cz{background:var(--ink);color:#EDE8E1;font-family:var(--sans);font-weight:300;letter-spacing:.2px;overflow-x:clip}
+.cz-dlg{font-family:var(--sans);font-weight:300}
 :where(.cz,.cz-dlg) :is(h1,h2,h3,p,ul,ol,dl,dd,figure){margin:0}
 :where(.cz,.cz-dlg) ul,:where(.cz,.cz-dlg) ol{padding:0;list-style:none}
 .cz button,.cz-dlg button{font:inherit;color:inherit;letter-spacing:inherit}
@@ -15,8 +15,8 @@
 .cz :focus-visible,.cz-dlg :focus-visible{outline:2px solid var(--gold-d);outline-offset:3px}
 
 /* ---------- tipografía */
-.cz-display{font-family:var(--serif);font-weight:300;font-size:clamp(32px,7vw,64px);line-height:1.02;letter-spacing:-.01em;text-transform:none}
-.cz-display em{font-style:italic;color:var(--gold-d)}
+.cz-display{font-family:var(--serif);font-weight:400;font-size:clamp(32px,7vw,62px);line-height:1.04;letter-spacing:-.015em;text-transform:none;font-variation-settings:'opsz' 96}
+.cz-display em{font-style:italic;font-weight:400;color:var(--gold-d)}
 .cz-national .cz-display em,.cz-elite .cz-display em{color:var(--gold)}
 .cz-display--xl{font-size:clamp(44px,11vw,104px)}
 .cz-eyebrow{margin-bottom:12px!important;font-size:10.5px;font-weight:400;letter-spacing:3.2px;text-transform:uppercase;color:var(--gold-d)}
@@ -39,8 +39,10 @@
 .cz-btn--dark:hover{background:var(--gold-d)}
 .cz-btn--line{border-color:currentColor;background:transparent}
 .cz-btn--line:hover{background:var(--gold);border-color:var(--gold);color:var(--ink)}
-.cz-btn--wa{background:#1f6f48;color:#fff}
-.cz-btn--wa:hover{background:#185a3a}
+.cz-btn--wa{background:#161514;color:#f3eee6;border-color:rgba(214,181,138,.55)}
+.cz-btn--wa svg{width:20px;height:20px;fill:currentColor;transition:transform .35s var(--ease)}
+.cz-btn--wa:hover{background:#0d0d0c;border-color:var(--gold);color:var(--gold)}
+.cz-btn--wa:hover svg{transform:rotate(-8deg) scale(1.06)}
 .cz-btn--full{width:100%}
 .cz-btn:disabled{opacity:.5;cursor:default}
 .cz-link{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:0;border:0;background:none;font-size:12px;letter-spacing:1.4px;text-transform:uppercase;text-decoration:underline;text-underline-offset:5px;text-decoration-color:rgba(155,122,78,.6);cursor:pointer;color:inherit}
@@ -71,7 +73,7 @@
 .cz-tier{font-size:10.5px;letter-spacing:3px;text-transform:uppercase;color:var(--gold-d)}
 .cz-pkg h2,.cz-promo h2,.cz-empty h2{font-family:var(--serif);font-weight:400;font-size:28px;line-height:1.08;text-transform:none;letter-spacing:0}
 .cz-pkg__price{margin:4px 0 4px!important;font-family:var(--serif);font-size:42px;font-weight:300;line-height:1}
-.cz-pkg__price small{font-family:Roboto,sans-serif;font-size:11px;letter-spacing:2px;color:var(--dsoft)}
+.cz-pkg__price small{font-family:var(--sans);font-size:11px;letter-spacing:2px;color:var(--dsoft)}
 .cz-pkg__price s,.cz-elite__price s{font-size:.55em;color:var(--dsoft)}
 .cz-pkg__tag{font-size:14px;line-height:1.55;color:var(--dsoft)}
 .cz-pkg__list{display:grid;gap:6px;margin:12px 0 20px!important;font-size:13.5px;color:#3d3933}
@@ -115,7 +117,7 @@
 .cz-step{border-bottom:1px solid var(--dline);scroll-margin-top:calc(var(--hdr-h,76px) + 16px)}
 .cz-step__btn{display:grid;grid-template-columns:1fr auto 28px;align-items:center;gap:12px;width:100%;min-height:76px;padding:14px 0;border:0;background:none;text-align:left;cursor:pointer}
 .cz-step__t{display:grid;gap:3px;font-family:var(--serif);font-size:25px;font-weight:400;line-height:1.1}
-.cz-step__t small{font-family:Roboto,sans-serif;font-size:12.5px;font-weight:300;color:var(--dsoft);line-height:1.4}
+.cz-step__t small{font-family:var(--sans);font-size:12.5px;font-weight:300;color:var(--dsoft);line-height:1.4}
 .cz-step__aside{padding:4px 10px;border-radius:20px;background:var(--ink);color:var(--gold);font-size:11px;letter-spacing:.6px;white-space:nowrap}
 .cz-step__btn i{display:grid;place-items:center;width:28px;height:28px;transition:transform .45s var(--ease)}
 .cz-step__btn i svg{width:20px;height:20px}
@@ -227,7 +229,7 @@
 .cz-faqwrap{display:grid;gap:10px}
 .cz-faq{border-top:1px solid var(--dline)}
 .cz-acc{border-bottom:1px solid var(--dline)}
-.cz-acc__btn{display:grid;grid-template-columns:36px 1fr 28px;gap:10px;align-items:center;width:100%;min-height:68px;padding:14px 0;border:0;background:none;text-align:left;cursor:pointer;font-family:var(--serif);font-size:clamp(20px,2.3vw,26px);font-weight:400;line-height:1.2}
+.cz-acc__btn{display:grid;grid-template-columns:36px 1fr 28px;gap:10px;align-items:center;width:100%;min-height:68px;padding:14px 0;border:0;background:none;text-align:left;cursor:pointer;font-family:var(--editorial);font-size:clamp(21px,2.4vw,27px);font-weight:400;line-height:1.2}
 .cz-acc__btn i{display:grid;place-items:center;transition:transform .45s var(--ease)}
 .cz-acc__btn i svg{width:22px;height:22px}
 .cz-acc.is-open .cz-acc__btn i{transform:rotate(45deg)}
@@ -364,7 +366,42 @@ html.cz-lock{overflow:hidden}
 /* acciones de la tarjeta: Ver detalles + Elegir */
 .cz-pkg__acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:auto}
 .cz-pkg__acts .cz-btn{padding:0 10px;min-height:48px;font-size:11px;letter-spacing:1.4px;white-space:nowrap}
-.cz .cz-btn--dark{color:#fff}.cz .cz-btn--gold{color:var(--ink)}.cz .cz-btn--wa{color:#fff}
+.cz .cz-btn--dark{color:#fff}.cz .cz-btn--gold{color:var(--ink)}.cz .cz-btn--wa{color:#f3eee6}.cz .cz-btn--wa:hover{color:var(--gold)}
 .cz-btn--light{color:#EDE8E1;border-color:rgba(255,255,255,.4)}
 .cz-btn--light:hover{color:var(--ink)}
 .cz-elite .cz-pkg__acts{margin-top:auto}
+
+/* ---- Constructor desde cero: presentación propia y listas con casilla ---- */
+.cz-alt{display:block;border-top:0;padding-top:0}
+.cz-build{display:grid;gap:22px;align-items:end;padding:clamp(26px,4vw,46px);background:#141312;color:#EDE8E1;border:1px solid rgba(214,181,138,.35);position:relative;overflow:hidden}
+.cz-build::before{content:'';position:absolute;inset:10px;border:1px solid rgba(214,181,138,.14);pointer-events:none}
+.cz-build .cz-eyebrow{color:var(--gold)}
+.cz-build__t{margin:6px 0 10px;font-family:var(--serif);font-weight:400;font-size:clamp(28px,4.4vw,46px);line-height:1.05;text-transform:none;letter-spacing:-.01em;color:#fff}
+.cz-build__t em{font-style:italic;color:var(--gold)}
+.cz-build p{max-width:56ch;margin:0;color:rgba(237,232,225,.78);font-size:15px;line-height:1.6}
+.cz-build__acts{display:flex;flex-wrap:wrap;align-items:center;gap:12px 22px}
+.cz-build__acts .cz-link{color:rgba(237,232,225,.85)}
+@media (min-width:900px){.cz-build{grid-template-columns:1fr auto}}
+.cz-list{padding:6px 0 18px;border-bottom:1px solid var(--dline)}
+.cz-list__h{display:grid;gap:4px;margin:22px 0 6px;font-family:var(--sans);font-size:12px;font-weight:500;letter-spacing:.22em;text-transform:uppercase;color:var(--ink)}
+.cz-list__h small{font-size:13px;font-weight:300;letter-spacing:0;text-transform:none;color:var(--dsoft)}
+.cz-row--check{grid-template-columns:auto 1fr auto;grid-template-areas:'ctl txt price'}
+.cz-row--check>.cz-check{grid-area:ctl;align-self:start;margin-top:2px}
+.cz-row--check>.cz-row__price{grid-area:price;align-self:start;margin-top:3px;text-align:right}
+.cz-check{position:relative;display:inline-grid;place-items:center;width:30px;height:30px;cursor:pointer}
+.cz-check input{position:absolute;inset:-8px;opacity:0;cursor:pointer;margin:0}
+.cz-check span{display:grid;place-items:center;width:26px;height:26px;border:1.5px solid var(--ink);border-radius:2px;background:#fff;color:transparent;transition:background .2s,color .2s,border-color .2s}
+.cz-check span svg{width:16px;height:16px}
+.cz-check input:checked+span{background:var(--ink);color:var(--gold)}
+.cz-check input:focus-visible+span{outline:2px solid var(--gold-d);outline-offset:3px}
+.cz-row--check .cz-line--in{margin-top:12px;padding:12px 0 0;border-top:1px dashed var(--dline)}
+@media (max-width:560px){.cz-row--check{grid-template-columns:auto 1fr;grid-template-areas:'ctl txt' 'ctl price'}.cz-row--check>.cz-row__price{text-align:left}}
+/* ---- Ficha técnica del paquete ---- */
+.cz-spec{display:grid;grid-template-columns:auto 1fr;gap:0;margin:18px 0;border-top:1px solid var(--dline)}
+.cz-spec dt,.cz-spec dd{margin:0;padding:10px 0;border-bottom:1px solid var(--dline);font-size:14px}
+.cz-spec dt{padding-right:18px;font-size:11px;font-weight:500;letter-spacing:.16em;text-transform:uppercase;color:var(--dsoft)}
+/* ---- Mi cotización (link personalizado) ---- */
+#mi-cot .cz-bar small{display:block;font-size:9.5px;letter-spacing:1.6px;text-transform:uppercase;color:var(--soft)}
+#mi-cot .cz-bar__state{max-width:52%;text-align:right;text-transform:none;letter-spacing:.2px;font-size:11px;line-height:1.35}
+@media (min-width:1024px){#mi-cot .cz-bar{display:none}}
+@media (max-width:1023px){#mi-cot{padding-bottom:90px}}

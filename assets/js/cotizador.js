@@ -18,6 +18,7 @@
   const nl = s => esc(s).replace(/\n/g, '<br>');
   const pad = n => String(n).padStart(2, '0');
   const ARROW = '<span class="cz-arr" aria-hidden="true">→</span>';
+  const WA_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></svg>';
   const ICON = {
     plus: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linecap="round"/></svg>',
     minus: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linecap="round"/></svg>',
@@ -65,6 +66,7 @@
   const rateKnown = c => ['photo', 'video', 'combo'].some(k => typeKnown(c, k));
   const minHours = (c, k) => (hasBase(c, k) ? c.base[k].hours : c.hours.min);
   const hrsText = h => String(h);
+  const pos = p => p.image_pos ? `object-position:${Number(p.image_pos.pos_x) || 0}% ${Number(p.image_pos.pos_y) || 0}%` : '';
   /** Duraciones posibles para un tipo de cobertura: desde la mínima, de hora en hora. */
   const hourList = (c, k) => { const out = []; for (let h = minHours(c, k); h <= c.hours.max && out.length < 9; h += 1) out.push(h); return out; };
 
@@ -76,6 +78,8 @@
     };
   }
   const quote = () => E.computeQuote(K, selection());
+  // Medición (solo si el estudio configuró GA4): nunca se envían datos personales.
+  const track = (ev, params) => { try { window.jaTrack && window.jaTrack(ev, params); } catch { /* sin medición */ } };
 
   function choosePackage(id) {
     const p = K.packages.find(x => x.id === id); if (!p) return;
@@ -127,7 +131,7 @@
       <header class="cz-head"><p class="cz-eyebrow">${esc(P.terms.eyebrow)}</p><h2 class="cz-display">${esc(P.terms.title)} ${P.terms.title_em ? `<em>${esc(P.terms.title_em)}</em>` : ''}</h2></header>
       ${K.terms.length ? `<div class="cz-terms">${K.terms.map((t, i) => `<article><span class="cz-num">${pad(i + 1)}</span><h3>${esc(t.title)}</h3><p>${nl(t.text)}</p></article>`).join('')}</div>` : ''}
       <div class="cz-contact__card"><strong>${esc(s.name)}</strong>${s.address ? `<span>${esc(s.address)}</span>` : ''}${s.schedule ? `<span>${esc(s.schedule)}</span>` : ''}
-        ${s.whatsapp ? `<a class="cz-btn cz-btn--wa" href="https://wa.me/${esc(s.whatsapp)}?text=${encodeURIComponent('Hola, vi sus paquetes y quiero información.')}" target="_blank" rel="noopener">WhatsApp ${esc(s.phone_display || '')}</a>` : ''}</div>
+        ${s.whatsapp ? `<a class="cz-btn cz-btn--wa" href="https://wa.me/${esc(s.whatsapp)}?text=${encodeURIComponent('Hola, vi sus paquetes y quiero información.')}" target="_blank" rel="noopener">${WA_ICON}<span>WhatsApp ${esc(s.phone_display || '')}</span></a>` : ''}</div>
       ${P.terms.legal ? `<p class="cz-foot">${esc(P.terms.legal)}</p>` : ''}
     </section>
 
@@ -160,7 +164,7 @@
     box.innerHTML = list.length || promoList.length ? `
       ${list.length ? `<div class="cz-pkgs">${rest.map((p, i) => `
         <article class="cz-pkg" style="--i:${i}">
-          <div class="cz-pkg__img"><img src="${esc(img(p.image))}" alt="" loading="${i < 2 ? 'eager' : 'lazy'}" decoding="async"></div>
+          <div class="cz-pkg__img"><img src="${esc(img(p.image))}" alt="${esc(p.image_alt || p.name)}" style="${pos(p)}" loading="${i < 2 ? 'eager' : 'lazy'}" decoding="async"></div>
           <div class="cz-pkg__body"><p class="cz-tier">${esc(tierName(p.tier))}</p><h2>${esc(p.name)}</h2>
             <p class="cz-pkg__price">${priceHtml(p)} <small>MXN</small></p>
             <p class="cz-pkg__tag">${esc(p.tagline || p.description)}</p>
@@ -169,7 +173,7 @@
         </article>`).join('')}
       ${elite.map(p => `
         <article class="cz-elite">
-          <div class="cz-elite__img"><img src="${esc(img(p.image))}" alt="" loading="lazy" decoding="async"></div>
+          <div class="cz-elite__img"><img src="${esc(img(p.image))}" alt="${esc(p.image_alt || p.name)}" style="${pos(p)}" loading="lazy" decoding="async"></div>
           <div class="cz-elite__copy">
             <p class="cz-eyebrow cz-eyebrow--light">${esc(tierName(p.tier))} · Paquete insignia</p>
             <h2 class="cz-display">${esc(p.name)}</h2>
@@ -183,10 +187,14 @@
         <div><p class="cz-tier">Promoción</p><h2>${esc(p.title)}</h2><p class="cz-pkg__price">${money(p.price)} <small>MXN</small></p><p class="cz-pkg__tag">${esc(p.description)}</p>
           <button class="cz-btn cz-btn--dark" type="button" data-promo="${esc(p.id)}">Elegir promoción ${ARROW}</button></div></article>`).join('')}`
       : `<div class="cz-empty"><h2>${esc(c.name)}</h2><p>${esc(c.description || '')} Cuéntennos de su evento y les enviamos una propuesta con precios.</p>
-          ${K.studio.whatsapp ? `<a class="cz-btn cz-btn--wa" href="https://wa.me/${esc(K.studio.whatsapp)}?text=${encodeURIComponent(`Hola, quiero una propuesta de ${c.name.toLowerCase()}.`)}" target="_blank" rel="noopener">Pedir propuesta por WhatsApp ${ARROW}</a>` : ''}</div>`;
+          ${K.studio.whatsapp ? `<a class="cz-btn cz-btn--wa" href="https://wa.me/${esc(K.studio.whatsapp)}?text=${encodeURIComponent(`Hola, quiero una propuesta de ${c.name.toLowerCase()}.`)}" target="_blank" rel="noopener">${WA_ICON}<span>Pedir propuesta por WhatsApp</span></a>` : ''}</div>`;
     // Alternativas, con menos peso visual y solo donde hay tarifas para calcular.
-    $('#cz-alt').innerHTML = rateKnown(c) ? `<p>¿Prefieren armarlo a su medida?</p>
-      <div><button type="button" class="cz-link" data-start="custom">Construir mi paquete desde cero</button><button type="button" class="cz-link" data-start="hours">Cotizar únicamente por horas</button></div>` : '';
+    $('#cz-alt').innerHTML = rateKnown(c) ? `<div class="cz-build">
+        <div class="cz-build__txt"><p class="cz-eyebrow">A su medida · ${esc(c.name)}</p>
+          <h3 class="cz-build__t">Construir mi paquete <em>desde cero</em></h3>
+          <p>Elijan servicio por servicio: cobertura, horas, personal, entregas y productos. El total se calcula al momento con las tarifas del estudio.</p></div>
+        <div class="cz-build__acts"><button type="button" class="cz-btn cz-btn--gold" data-start="custom">Comenzar a construir ${ARROW}</button>
+          <button type="button" class="cz-link" data-start="hours">Cotizar únicamente por horas</button></div></div>` : '';
     if (!reduce && box.dataset.ready) { box.classList.remove('is-swap'); void box.offsetWidth; box.classList.add('is-swap'); }
     box.dataset.ready = '1';
   }
@@ -214,11 +222,12 @@
     let control, note = '';
     if (it && !many) control = `<span class="cz-inc">${ICON.check} Incluido</span>`;
     else if (many) control = stepper('svc:' + s.id, qty, inc, s.qty.max, s.name);
-    else control = `<label class="cz-switch"><input type="checkbox" data-svc="${esc(s.id)}"${qty ? ' checked' : ''}><span aria-hidden="true"></span><em class="sr">${esc(s.name)}</em></label>`;
+    else control = st.mode === 'custom' ? `<label class="cz-check"><input type="checkbox" data-svc="${esc(s.id)}"${qty ? ' checked' : ''}><span aria-hidden="true">${ICON.check}</span><em class="sr">${esc(s.name)}</em></label>`
+      : `<label class="cz-switch"><input type="checkbox" data-svc="${esc(s.id)}"${qty ? ' checked' : ''}><span aria-hidden="true"></span><em class="sr">${esc(s.name)}</em></label>`;
     if (it && many) note = `<small class="cz-row__inc">Incluidas: ${it.qty}${want > inc ? ` · agregan ${want - inc}` : ''}</small>`;
     if (it && it.mode === 'optional') note += `<label class="cz-mini-check"><input type="checkbox" data-remove="${esc(s.id)}"${removed ? ' checked' : ''}> No lo necesito${it.credit ? ` (−${money(it.credit)})` : ''}</label>`;
     if (it && it.alternatives.length && !removed) note += `<label class="cz-mini-sel">Cambiar por <select data-swap="${esc(s.id)}"><option value="">${esc(s.name)}</option>${it.alternatives.map(a => { const x = svc(a); return x ? `<option value="${esc(a)}"${st.swaps[s.id] === a ? ' selected' : ''}>${esc(x.name)} · +${money(Math.max(0, (E.serviceCost(x, 1) || 0) - (E.serviceCost(s, 1) || 0)))}</option>` : ''; }).join('')}</select></label>`;
-    return `<div class="cz-row${qty && !removed ? ' is-on' : ''}">
+    return `<div class="cz-row${st.mode === 'custom' && !many && !it ? ' cz-row--check' : ''}${qty && !removed ? ' is-on' : ''}">
       <div class="cz-row__txt"><strong>${esc(s.name)}</strong>${s.description ? `<p>${esc(s.description)}</p>` : ''}${note}</div>
       <em class="cz-row__price">${it && !many ? '' : esc(priceTag(s))}</em>${control}</div>`;
   }
@@ -229,6 +238,16 @@
       if (p) {
         const xr = c.extra_hour[p.coverage.type];
         if (xr !== null && xr !== undefined) parts.push(`<div class="cz-line"><div><strong>Horas adicionales</strong><small>${money(xr)} por hora · incluidas: ${esc(p.coverage.label || (p.coverage.hours ? p.coverage.hours + ' h' : 'según itinerario'))}</small></div>${stepper('extra_hours', st.cov.extra_hours, 0, 12, 'horas adicionales', 'h')}</div>`);
+      } else if (st.mode === 'custom' || st.mode === 'hours') {
+        const names = { photo: 'Fotografía de evento', video: 'Video de evento', combo: 'Fotografía + video de evento' };
+        parts.push(`<div class="cz-rows" role="radiogroup" aria-label="Tipo de cobertura">${Object.keys(COV).filter(k => typeKnown(c, k)).map(k => {
+          const on = st.cov.type === k, h0 = minHours(c, k), r0 = E.coverageRate(c, k, h0), extra = on ? Math.max(0, st.cov.hours - h0) : 0, xr = c.extra_hour[k];
+          return `<div class="cz-row cz-row--check${on ? ' is-on' : ''}"><label class="cz-check"><input type="radio" name="cz-cov" value="${k}"${on ? ' checked' : ''}><span aria-hidden="true">${ICON.check}</span><em class="sr">${esc(names[k])}</em></label>
+            <div class="cz-row__txt"><strong>${esc(names[k])}</strong><p>Cobertura inicial: ${hrsText(h0)} horas${xr ? ` · hora adicional ${money(xr)}` : ''}</p>
+            ${on ? `<div class="cz-line cz-line--in"><div><strong>Horas adicionales</strong><small>Total: ${hrsText(st.cov.hours)} horas</small></div>${stepper('cov_hours', extra, 0, Math.max(0, c.hours.max - h0), 'horas adicionales', 'h')}</div>` : ''}</div>
+            <em class="cz-row__price">${r0 !== null ? money(r0) : 'A cotizar'}</em></div>`; }).join('')}</div>
+          <p class="cz-rate">${(() => { const r = E.coverageRate(c, st.cov.type, st.cov.hours); return r !== null ? `<strong>${money(r)}</strong> por ${st.cov.hours} horas` : 'Esta duración se cotiza con el estudio.'; })()}${st.cov.type === 'combo' ? ' · horas compartidas de foto y video' : ''}</p>`);
+        if (c.focus.length) parts.push(`<p class="cz-mini">¿Qué parte del evento?</p><div class="cz-chips">${c.focus.map(f => `<label class="cz-chip2"><input type="radio" name="cz-focus" value="${esc(f)}"${f === st.focus ? ' checked' : ''}><span>${esc(f)}</span></label>`).join('')}</div>`);
       } else {
         parts.push(`<div class="cz-seg" role="radiogroup" aria-label="Tipo de cobertura">${Object.entries(COV).filter(([k]) => typeKnown(c, k)).map(([k, t]) => `<label class="${st.cov.type === k ? 'is-on' : ''}"><input type="radio" name="cz-cov" value="${k}"${st.cov.type === k ? ' checked' : ''}><span>${t}</span></label>`).join('')}</div>`);
         const hrs = hourList(c, st.cov.type);
@@ -267,12 +286,13 @@
     const groups = st.mode === 'promo' ? [] : st.mode === 'hours' ? ['cobertura'] : ['cobertura', 'complementos', 'entrega'];
     const chosen = p ? [p.image, `${tierName(p.tier)} · ${cat().name}`, p.name, priceOf(p), 'Cambiar']
       : promo ? [promo.image, 'Promoción', promo.title, promo.price, 'Cambiar']
-      : ['', cat().name, st.mode === 'hours' ? 'Cotización por horas' : 'Paquete a la medida', null, 'Ver paquetes'];
-    sec.innerHTML = `<header class="cz-head"><p class="cz-eyebrow">${p || promo ? 'Personalización' : 'A su medida'}</p><h2 class="cz-display">${p || promo ? 'Ajusten su <em>paquete</em>' : 'Armen su <em>cobertura</em>'}</h2>
-        <p class="cz-lead">${p ? 'Todo lo incluido ya está en el precio. Abran un grupo solo si quieren agregar algo.' : 'Elijan cobertura y servicios; el precio se actualiza al momento.'}</p></header>
+      : ['', cat().name, st.mode === 'hours' ? 'Cotización por horas' : 'Paquete construido desde cero', null, 'Ver paquetes'];
+    sec.innerHTML = `<header class="cz-head"><p class="cz-eyebrow">${p || promo ? 'Personalización' : 'A su medida'}</p><h2 class="cz-display">${p || promo ? 'Ajusten su <em>paquete</em>' : st.mode === 'custom' ? 'Construyan su <em>paquete</em>' : 'Armen su <em>cobertura</em>'}</h2>
+        <p class="cz-lead">${p ? 'Todo lo incluido ya está en el precio. Abran un grupo solo si quieren agregar algo.' : st.mode === 'custom' ? 'Marquen cada servicio que necesitan y ajusten cantidades y horas. Solo aparecen los servicios de ' + esc(cat().name.toLowerCase()) + '.' : 'Elijan cobertura y servicios; el precio se actualiza al momento.'}</p></header>
       <div class="cz-bgrid"><div class="cz-groups">
         <div class="cz-chosen">${chosen[0] ? `<span style="background-image:url('${esc(img(chosen[0]))}')"></span>` : ''}<div><small>${esc(chosen[1])}</small><strong>${esc(chosen[2])}</strong>${chosen[3] !== null ? `<em>${money(chosen[3])} MXN</em>` : ''}</div><button type="button" class="cz-link" data-act="change">${chosen[4]}</button></div>
-        ${groups.map(g => { const open = st.open === g, n = groupCount(g); return `<section class="cz-step${open ? ' is-open' : ''}" data-step="${g}">
+        ${st.mode === 'custom' ? groups.map(g => `<section class="cz-list" data-list="${g}"><h3 class="cz-list__h">${GROUPS[g].title}<small>${GROUPS[g].sub}</small></h3>${groupBody(g)}</section>`).join('') :
+        groups.map(g => { const open = st.open === g, n = groupCount(g); return `<section class="cz-step${open ? ' is-open' : ''}" data-step="${g}">
           <h3 class="cz-step__h"><button type="button" class="cz-step__btn" aria-expanded="${open}" aria-controls="panel-${g}" data-toggle-step="${g}"><span class="cz-step__t">${GROUPS[g].title}<small>${GROUPS[g].sub}</small></span>${n ? `<span class="cz-step__aside">${n} ${n > 1 ? 'cambios' : 'cambio'}</span>` : ''}<i>${ICON.chev}</i></button></h3>
           <div class="cz-step__panel" id="panel-${g}" role="region"><div><div class="cz-step__body">${groupBody(g)}</div></div></div></section>`; }).join('')}
       </div><aside class="cz-ticket" id="cz-sum" aria-live="polite"></aside></div>`;
@@ -350,7 +370,29 @@
   function hirePackage(id) {
     const p = K.packages.find(x => x.id === id); if (!p) return;
     choosePackage(id); st.open = ''; renderCustom(); go('cotizar'); toast(`${p.name} elegido.`);
+    track('select_package', { category: p.category, package_id: p.id, value: p.price, currency: 'MXN' }); track('begin_quote', { category: p.category, mode: 'package' });
     setTimeout(() => $('#cotizar .cz-step__btn')?.focus({ preventScroll: true }), reduce ? 0 : 500);
+  }
+
+  /* Ficha técnica: qué cubre el paquete, sin términos vagos. */
+  const VIDEO_IDS = ['highlight-4', 'video-resumen', 'pelicula-1h', 'reel-vertical'];
+  function specSheet(p) {
+    const cv = p.coverage, rows = [], it = id => p.items.find(i => i.service === id);
+    rows.push(['Servicio', E.COVERAGE_LABEL[cv.type]]);
+    rows.push(['Horas', cv.label || (cv.hours ? `${cv.hours} horas de cobertura` : 'Según itinerario')]);
+    const cams = [cv.photo_cams ? `${cv.photo_cams} de fotografía` : '', cv.video_cams ? `${cv.video_cams} de video` : ''].filter(Boolean).join(' · ');
+    if (cams) rows.push(['Cámaras', cams]);
+    const staff = [cv.photo_cams ? `${cv.photo_cams} fotógrafo${cv.photo_cams > 1 ? 's' : ''}` : '', cv.video_cams ? `${cv.video_cams} videógrafo${cv.video_cams > 1 ? 's' : ''}` : ''].filter(Boolean).join(' y ');
+    if (staff) rows.push(['Personal', staff]);
+    if (p.photos_edited) rows.push(['Fotografías editadas', `${p.photos_edited} fotografías finales`]);
+    const vids = p.items.filter(i => VIDEO_IDS.includes(i.service)).map(i => { const s = svc(i.service); return s ? s.name + (i.detail ? ` · ${i.detail}` : '') : ''; }).filter(Boolean);
+    if (cv.type !== 'photo' || vids.length) rows.push(['Video', vids.length ? vids.join(' + ') : 'Según paquete']);
+    const prints = p.items.filter(i => { const s = svc(i.service); return s && s.group === 'entregas' && i.service !== 'entrega-digital'; }).map(i => { const s = svc(i.service); return s.pricing.type === 'block' ? `${i.qty} ${s.name.toLowerCase()}` : s.name; });
+    rows.push(['Impresos y productos', prints.length ? prints.join(' · ') : 'No incluidos (se pueden agregar)']);
+    rows.push(['Entrega', 'Galería digital privada' + (it('usb') ? ' + memoria USB' : '')]);
+    const extras = p.items.filter(i => { const s = svc(i.service); return s && !VIDEO_IDS.includes(i.service) && s.group !== 'entregas'; }).map(i => svc(i.service).name);
+    if (extras.length) rows.push(['Extras incluidos', extras.join(' · ')]);
+    return `<dl class="cz-spec">${rows.map(([a, b]) => `<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join('')}</dl>`;
   }
 
   /* «Ver detalles»: desglose completo y «Elegir este paquete». */
@@ -360,16 +402,14 @@
     const cams = [p.coverage.photo_cams ? `${p.coverage.photo_cams} cámara${p.coverage.photo_cams > 1 ? 's' : ''} de fotografía` : '', p.coverage.video_cams ? `${p.coverage.video_cams} cámara${p.coverage.video_cams > 1 ? 's' : ''} de video` : ''].filter(Boolean).join(' · ');
     const d = openDialog({ eyebrow: `${tierName(p.tier)} · ${cat().name}`, title: esc(p.name), cls: 'cz-dlg--wide', html: `
       <div class="cz-pd">
-        <div class="cz-pd__img"><img src="${esc(img(p.image))}" alt=""></div>
+        <div class="cz-pd__img"><img src="${esc(img(p.image))}" alt="${esc(p.image_alt || p.name)}" style="${pos(p)}"></div>
         <div class="cz-pd__copy">
           <p class="cz-pd__price"><strong>${priceHtml(p)}</strong> MXN</p>
           <dl class="cz-pd__pay"><div><dt>Anticipo ${K.commercial.deposit_pct}%</dt><dd>${money(dep)}</dd></div><div><dt>Saldo</dt><dd>${money(pr - dep)}</dd></div></dl>
           ${p.description ? `<p class="cz-lead">${esc(p.description)}</p>` : ''}
+          ${specSheet(p)}
           <p class="cz-mini">Incluye</p>
-          <ul class="cz-pd__list">
-            <li><strong>${esc(p.coverage.label || (p.coverage.hours ? p.coverage.hours + ' horas de ' + E.COVERAGE_LABEL[p.coverage.type].toLowerCase() : E.COVERAGE_LABEL[p.coverage.type]))}</strong>${cams ? `<span>${cams}</span>` : ''}</li>
-            ${p.items.map(it => { const s = svc(it.service); return s ? `<li><strong>${esc(s.name)}${s.pricing.type === 'block' ? ` · ${it.qty} ${esc(s.pricing.unit_label)}` : ''}</strong>${s.description ? `<span>${esc(s.description)}</span>` : ''}</li>` : ''; }).join('')}
-            ${p.text_items.map(t => `<li><strong>${esc(t)}</strong></li>`).join('')}</ul>
+          <ul class="cz-pd__list">${(p.text_items.length ? p.text_items : p.items.map(it => { const s = svc(it.service); return s ? s.name + (it.detail ? ' · ' + it.detail : '') : ''; }).filter(Boolean)).map(t => `<li><strong>${esc(t)}</strong></li>`).join('')}</ul>
           ${p.conditions ? `<p class="cz-note">${esc(p.conditions)}</p>` : ''}
           <div class="cz-pd__actions"><button class="cz-btn cz-btn--gold cz-btn--full" type="button" data-hire>Elegir este paquete ${ARROW}</button>
             <p class="cz-note">Después pueden agregar horas, complementos o entregas. ${esc(K.commercial.disclaimer)}</p></div>
@@ -419,7 +459,7 @@
         const r = await fetch(API + '/public/cotizaciones', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ selection: selection(), customer, website: data.website }) });
         const j = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(j.error || 'No se pudo guardar la cotización.');
-        res = j;
+        res = j; track('quote_complete', { category: st.cat, mode: st.mode, value: j.result ? j.result.total : undefined, currency: 'MXN' });
       } catch (x) {
         if (/teléfono|nombre|categoría|muchas/i.test(x.message)) { err.hidden = false; err.textContent = x.message; btn.disabled = false; btn.innerHTML = `Generar mi cotización ${ARROW}`; return; }
       }
@@ -435,7 +475,7 @@
       <div class="cz-done"><p class="cz-done__total"><span>Total</span><strong>${q.total || q.complete ? money(q.total) : '—'}</strong>${q.total && q.deposit_pct ? `<small>Anticipo ${q.deposit_pct}%: ${money(q.deposit)} · Saldo ${money(q.balance)}</small>` : ''}</p>
         <p>${offline ? 'Pueden enviarla por WhatsApp o descargarla.' : `Folio <b>${esc(s.folio)}</b>, vigente hasta el ${esc(new Date(s.valid_until).toLocaleDateString('es-MX', { day: 'numeric', month: 'long' }))}.`} Envíenla por WhatsApp para confirmar disponibilidad.</p>
         <div class="cz-done__actions">
-          <button class="cz-btn cz-btn--wa" type="button" data-doc="wa">Enviar por WhatsApp ${ARROW}</button>
+          <button class="cz-btn cz-btn--wa" type="button" data-doc="wa">${WA_ICON}<span>Enviar por WhatsApp</span></button>
           <button class="cz-btn cz-btn--line" type="button" data-doc="pdf">Descargar PDF</button>
           <button class="cz-btn cz-btn--line" type="button" data-doc="jpg">Descargar imagen</button></div>
         <p class="cz-note">${esc(K.commercial.disclaimer)}</p></div>` });
@@ -454,7 +494,7 @@
   function go(id) { const n = document.getElementById(id); if (n) n.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }); }
   function setCategory(id) {
     st.cat = id; st.mode = ''; st.pkg = ''; st.promo = ''; st.items = {}; st.removed.clear(); st.swaps = {};
-    renderPackages(); renderCustom();
+    renderPackages(); renderCustom(); track('view_category', { category: id });
     history.replaceState(null, '', '?evento=' + encodeURIComponent(id) + location.hash);
   }
 
@@ -467,13 +507,14 @@
       const ch = t.closest('[data-choose]'); if (ch) return packageDialog(ch.dataset.choose);
       const pb = t.closest('[data-pick]'); if (pb) return hirePackage(pb.dataset.pick);
       const pr = t.closest('[data-promo]'); if (pr) { st.mode = 'promo'; st.promo = pr.dataset.promo; st.pkg = ''; st.items = {}; renderCustom(); go('cotizar'); return; }
-      const sb = t.closest('[data-start]'); if (sb) { startCustom(sb.dataset.start); st.open = 'cobertura'; renderCustom(); go('cotizar'); return; }
+      const sb = t.closest('[data-start]'); if (sb) { track('begin_quote', { category: st.cat, mode: sb.dataset.start }); startCustom(sb.dataset.start); st.open = 'cobertura'; renderCustom(); go('cotizar'); return; }
       const ts = t.closest('[data-toggle-step]'); if (ts) return toggleStep(ts.dataset.toggleStep);
       const hb = t.closest('[data-hours]'); if (hb) { st.cov.hours = Number(hb.dataset.hours); refresh(); return; }
       const qb = t.closest('[data-q]');
       if (qb) {
         const k = qb.dataset.q, dl = Number(qb.dataset.d), c = cat();
         if (k === 'extra_hours') st.cov.extra_hours = Math.min(12, Math.max(0, st.cov.extra_hours + dl));
+        else if (k === 'cov_hours') { const h0 = minHours(c, st.cov.type); st.cov.hours = Math.min(c.hours.max, Math.max(h0, st.cov.hours + dl)); }
         else if (k === 'photo_cams' || k === 'video_cams') { const p = curPkg(), kind = k.slice(0, 5), inc = p ? p.coverage[k] : 1; st.cov[k] = Math.min(Math.max(inc, c.cameras[kind].max), Math.max(inc, Math.max(inc, st.cov[k] || 0) + dl)); }
         else if (k.startsWith('svc:')) { const s = svc(k.slice(4)), inc = includedQty(s.id), cur = Math.max(inc, st.items[s.id] || 0); const nv = Math.min(s.qty.max, Math.max(inc, cur + dl * (s.qty.step || 1))); if (nv > inc) st.items[s.id] = nv; else delete st.items[s.id]; }
         refresh(); return;
@@ -496,7 +537,7 @@
       if (t.name === 'cz-focus') { st.focus = t.value; return; }
       if (t.name === 'cz-scope') { st.travel.scope = t.value; summary(); $(`input[name="cz-scope"][value="${t.value}"]`)?.focus(); return; }
       if (t.name === 'cz-tmode') { st.travel.mode = t.value; summary(); $(`input[name="cz-tmode"][value="${t.value}"]`)?.focus(); return; }
-      if (t.dataset.svc) { if (t.checked) st.items[t.dataset.svc] = 1; else delete st.items[t.dataset.svc]; refresh(`[data-svc="${t.dataset.svc}"]`); return; }
+      if (t.dataset.svc) { if (t.checked) { st.items[t.dataset.svc] = 1; track('add_service', { category: st.cat, service_id: t.dataset.svc }); } else delete st.items[t.dataset.svc]; refresh(`[data-svc="${t.dataset.svc}"]`); return; }
       if (t.dataset.remove) { t.checked ? st.removed.add(t.dataset.remove) : st.removed.delete(t.dataset.remove); delete st.swaps[t.dataset.remove]; refresh(`[data-remove="${t.dataset.remove}"]`); return; }
       if (t.dataset.swap) { if (t.value) st.swaps[t.dataset.swap] = t.value; else delete st.swaps[t.dataset.swap]; refresh(`[data-swap="${t.dataset.swap}"]`); }
     });

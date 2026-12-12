@@ -19,7 +19,7 @@
   const TABS = [
     ['ajustes', 'Ajustes y textos'], ['categorias', 'Categorías y tarifas'], ['servicios', 'Servicios'], ['entregas', 'Productos de entrega'],
     ['paquetes', 'Paquetes'], ['promociones', 'Promociones'], ['viaticos', 'Viáticos'], ['faq', 'Preguntas frecuentes'],
-    ['condiciones', 'Condiciones'], ['cotizaciones', 'Cotizaciones']
+    ['condiciones', 'Condiciones'], ['medios', 'Biblioteca de medios'], ['cotizaciones', 'Cotizaciones'], ['enlaces', 'Cotizaciones personalizadas']
   ];
   const STATUS = [['published', 'Publicado'], ['draft', 'Borrador'], ['off', 'Desactivado']];
   const GROUPS = [['fotografia', 'Fotografía'], ['sesiones', 'Sesiones'], ['personal', 'Personal'], ['edicion', 'Edición y cinematografía'], ['adicionales', 'Servicios adicionales'], ['entregas', 'Productos de entrega']];
@@ -28,6 +28,10 @@
   const MODES = [['mandatory', 'Obligatorio'], ['optional', 'Opcional (se puede quitar)'], ['substitutable', 'Sustituible']];
   const QST = [['nueva', 'Nueva'], ['enviada', 'Enviada'], ['pendiente', 'Pendiente'], ['negociacion', 'En negociación'], ['aceptada', 'Aceptada'], ['rechazada', 'Rechazada'], ['vencida', 'Vencida']];
   const label = (arr, v) => (arr.find(x => x[0] === v) || [, v])[1];
+  const TAGS = ['Bodas', 'Ceremonias', 'Recepciones', 'XV años', 'Bautizos', 'Cumpleaños', 'Estudio', 'Locación', 'Fotografía editorial', 'Video', 'Detalles'];
+  // Las fotos de las galerías del sitio se etiquetan según su categoría.
+  const CAT_TAGS = { wedding: ['Bodas'], fifteen: ['XV años'], portraits: ['Estudio'], maternity: ['Estudio'], babies: ['Bautizos'], advertising: ['Fotografía editorial'], gastronomy: ['Detalles'], corporate: ['Fotografía editorial'], lingerie: ['Estudio'], muertos: ['Fotografía editorial'] };
+  const mstate = { tag: '', q: '' };
 
   /* ---------------------------------------------------------------- rutas de datos */
   const get = path => path.split('.').reduce((o, k) => (o == null ? o : o[k]), W);
@@ -208,7 +212,8 @@
         <div class="ta-filter">${[['', 'Todos'], ...T.categories.map(c => [c.id, c.name])].map(([k, t]) => `<button type="button" class="ta-pill${filt.pkg === k ? ' is-on' : ''}" data-filter="pkg" data-v="${E(k)}">${E(t)}</button>`).join('')}</div>
         <ol class="ta-list" data-sortable="packages">${T.packages.map((p, i) => !filt.pkg || p.category === filt.pkg ? itemCard('packages', i, `
           ${pkgPreview(p)}
-          ${imgField(`packages.${i}.image`, 'Foto del paquete')}
+          ${imgField(`packages.${i}.image`, 'Foto del paquete', { focal: `packages.${i}.image_pos`, hint: 'Elige una foto real del servicio. Ajusta el encuadre con las barras.' })}
+          ${fld(`packages.${i}.image_alt`, 'Descripción de la foto (texto alternativo para Google y lectores de pantalla)', { max: 160 })}
           <div class="ta-grid2">${fld(`packages.${i}.name`, 'Nombre', { max: 80 })}${sel(`packages.${i}.status`, 'Estado', STATUS)}</div>
           <div class="ta-grid2">${sel(`packages.${i}.category`, 'Categoría', T.categories.map(c => [c.id, c.name]))}${sel(`packages.${i}.tier`, 'Nivel', tierOpts)}</div>
           ${fld(`packages.${i}.tagline`, 'Frase corta', { max: 160 })}${fld(`packages.${i}.description`, 'Descripción', { area: true, rows: 3, max: 900 })}
@@ -241,6 +246,17 @@
     if (tab === 'faq') return card('Preguntas frecuentes', `<p class="ta-sub">Se muestran como acordeón; las cinco primeras también aparecen en «¿Por qué nuestro trabajo cuesta lo que cuesta?».</p>
         <ol class="ta-list" data-sortable="faqs">${T.faqs.map((f, i) => itemCard('faqs', i, `<div class="ta-grid2">${fld(`faqs.${i}.q`, 'Pregunta', { max: 160 })}${sel(`faqs.${i}.status`, 'Estado', STATUS)}</div>${fld(`faqs.${i}.a`, 'Respuesta', { area: true, rows: 5, max: 2000 })}${tools('faqs', i, { dup: false })}`)).join('')}</ol>${addBtn('faqs', 'Nueva pregunta')}`);
 
+    if (tab === 'medios') {
+      const list = (T.media || []).map((m, i) => [m, i]).filter(([m]) => (!mstate.tag || m.tags.includes(mstate.tag)) && (!mstate.q || (m.title + ' ' + m.src).toLowerCase().includes(mstate.q.toLowerCase())));
+      return card('Biblioteca de medios', `<p class="ta-sub">Fotografías propias del estudio para las portadas de paquetes, categorías y promociones. Etiquétalas para encontrarlas rápido. Las fotos de las galerías del sitio también aparecen al elegir una portada.</p>
+        <div class="ta-media__bar"><button class="btn btn--accent" type="button" data-media="upload">${C.icon.plus} Subir foto</button><button class="btn" type="button" data-media="drive">${C.LIB} Agregar de la biblioteca de Drive</button>
+          <input class="input" type="search" data-media-q placeholder="Buscar por nombre" value="${E(mstate.q)}" aria-label="Buscar en la biblioteca de medios"></div>
+        <div class="ta-filter">${[['', 'Todas'], ...TAGS.map(t => [t, t])].map(([k, t]) => `<button type="button" class="ta-pill${mstate.tag === k ? ' is-on' : ''}" data-mtag="${E(k)}">${E(t)}</button>`).join('')}</div>
+        <ul class="ta-media">${list.map(([m, i]) => `<li class="ta-media__it"><div class="ta-media__ph" style="background-image:url('${E(C.siteUrl(m.src))}')"></div>
+          ${fld(`media.${i}.title`, 'Nombre', { max: 120 })}
+          <div class="ta-media__tags">${TAGS.map(t => `<label class="ta-tag${m.tags.includes(t) ? ' is-on' : ''}"><input type="checkbox" data-mt="${i}" value="${E(t)}"${m.tags.includes(t) ? ' checked' : ''}>${E(t)}</label>`).join('')}</div>
+          <button class="btn btn--sm btn--ghost" type="button" data-media="del" data-i="${i}">${C.icon.trash} Quitar de la biblioteca</button></li>`).join('') || '<li class="muted">No hay fotos con este filtro.</li>'}</ul>`);
+    }
     if (tab === 'condiciones') return card('Condiciones de contratación', `<ol class="ta-list" data-sortable="terms">${T.terms.map((x, i) => itemCard('terms', i, `${fld(`terms.${i}.title`, 'Título', { max: 60 })}${fld(`terms.${i}.text`, 'Texto', { area: true, rows: 4, max: 900 })}${tools('terms', i, { dup: false })}`)).join('')}</ol>${addBtn('terms', 'Nueva condición')}`);
     return '';
   }
@@ -253,12 +269,13 @@
         <div class="actions"><a class="btn" href="../cotizador/index.html" target="_blank" rel="noopener">${C.icon.eye} Ver cotizador</a></div></div>
       <nav class="ta-tabs" aria-label="Partes del cotizador">${TABS.map(([k, t]) => `<a href="#/tarifario/${k}" class="${k === tab ? 'is-on' : ''}"${k === tab ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>
       ${warnings.length && tab !== 'cotizaciones' ? `<div class="notice notice--warn ta-warnings"><strong>Revisado al guardar:</strong><ul>${warnings.map(w => `<li>${E(w)}</li>`).join('')}</ul></div>` : ''}
-      <div class="ta-body">${tab === 'cotizaciones' ? '<div id="ta-quotes"><p class="muted">Cargando cotizaciones…</p></div>' : viewTab()}</div>
-      ${tab === 'cotizaciones' ? '' : `<div class="ta-save${dirty() ? ' is-dirty' : ''}" id="ta-save"><span class="ta-save__msg">${saveMsg()}</span>
+      <div class="ta-body">${tab === 'cotizaciones' ? '<div id="ta-quotes"><p class="muted">Cargando cotizaciones…</p></div>' : tab === 'enlaces' ? '<section class="card ta-card"><h2>Cotizaciones personalizadas · links para clientes</h2><div id="ta-links"><p class="muted">Cargando…</p></div></section>' : viewTab()}</div>
+      ${tab === 'cotizaciones' || tab === 'enlaces' ? '' : `<div class="ta-save${dirty() ? ' is-dirty' : ''}" id="ta-save"><span class="ta-save__msg">${saveMsg()}</span>
         <button class="btn btn--ghost" type="button" data-ta="discard"${dirty() ? '' : ' hidden'}>Descartar</button>
         <button class="btn btn--primary" type="button" data-ta="save"${dirty() || !W.updated_at ? '' : ' disabled'}>${saving ? 'Guardando…' : 'Guardar y publicar'}</button></div>`}`;
     scrollTo(0, y);
     if (tab === 'cotizaciones') Q.load();
+    if (tab === 'enlaces') LK.load();
   }
   function refreshSave() {
     const bar = $('#ta-save'); if (!bar) return;
@@ -288,7 +305,7 @@
     const path = box.dataset.img;
     if (act === 'clear') { set(path, ''); paint(); return; }
     let url = '';
-    if (act === 'lib') url = await C.pickPhoto();
+    if (act === 'lib') url = await mediaPicker();
     if (act === 'upload') {
       const f = await pickFile(); if (!f) return;
       btn.disabled = true; btn.textContent = 'Subiendo…';
@@ -297,6 +314,67 @@
     if (!url) return;
     set(path, url); paint();
     C.toast('Foto lista. Recuerda «Guardar y publicar».', 'ok');
+  }
+
+  /* ---------------------------------------------------------------- biblioteca de medios */
+  let galleryCache = null;
+  async function galleryPhotos() {
+    if (galleryCache) return galleryCache;
+    const out = [];
+    try {
+      const site = await C.api('GET', 'public/site');
+      for (const c of site.categories || []) for (const sec of c.sections || []) for (const g of sec.galleries || []) {
+        try {
+          const r = await C.api('GET', 'public/gallery?id=' + encodeURIComponent(g.id));
+          const photos = r.photos || r.gallery?.photos || [];
+          photos.forEach((ph, k) => out.push({ src: ph.src_large || ph.src, thumb: ph.thumb || ph.src, title: `${c.name} · ${g.name} ${k + 1}`, tags: CAT_TAGS[c.id] || [] }));
+        } catch { /* galería sin acceso: se omite */ }
+      }
+    } catch { /* sin conexión: solo la biblioteca de medios */ }
+    return (galleryCache = out);
+  }
+  function mediaPicker() {
+    const st = { tag: '', q: '', pick: null, gal: [] };
+    let d = null;
+    const all = () => [...(W.media || []).map(m => ({ src: m.src, thumb: C.siteUrl(m.src), title: m.title, tags: m.tags, own: true })), ...st.gal];
+    const draw = () => {
+      const items = all().filter(m => (!st.tag || m.tags.includes(st.tag)) && (!st.q || m.title.toLowerCase().includes(st.q.toLowerCase())));
+      $('[data-mp-grid]', d).innerHTML = items.map((m, k) => `<li><button type="button" class="lp__ph${st.pick === m.src ? ' is-on' : ''}" data-mp="${E(m.src)}" title="${E(m.title)}"><img src="${E(m.thumb)}" alt="${E(m.title)}" loading="lazy" referrerpolicy="no-referrer"></button></li>`).join('') || '<li class="lp__empty">No hay fotos con este filtro.</li>';
+      const sel = all().find(m => m.src === st.pick);
+      $('[data-mp-pv]', d).innerHTML = sel ? `<img src="${E(sel.own ? C.siteUrl(sel.src) : sel.src)}" alt="" referrerpolicy="no-referrer"><p><strong>${E(sel.title)}</strong><br><small>${E(sel.tags.join(' · ') || 'Sin etiquetas')}</small></p>` : '<p class="muted">Toca una foto para verla en grande.</p>';
+    };
+    return C.openDialog({
+      title: 'Elegir foto de la biblioteca de medios', submit: 'Usar esta foto', wide: true,
+      body: `<div class="lp"><div class="lib-filters"><select class="input" data-mp-tag aria-label="Etiqueta"><option value="">Todas las etiquetas</option>${TAGS.map(t => `<option>${E(t)}</option>`).join('')}</select>
+          <input class="input" data-mp-q type="search" placeholder="Buscar" aria-label="Buscar foto"></div>
+        <div class="ta-mp"><ul class="lp__grid" data-mp-grid><li class="lp__empty">Cargando fotos…</li></ul><div class="ta-mp__pv" data-mp-pv></div></div>
+        <p class="muted" style="margin-top:10px">Incluye la biblioteca de medios y las fotos publicadas en tus galerías. <button type="button" class="btn btn--sm" data-mp-drive>${C.LIB} Fotos sueltas de Drive</button></p></div>`,
+      onOpen: dlg => {
+        d = dlg; draw();
+        galleryPhotos().then(g => { st.gal = g; if (d.open) draw(); });
+        $('[data-mp-tag]', d).onchange = e => { st.tag = e.target.value; draw(); };
+        $('[data-mp-q]', d).oninput = e => { st.q = e.target.value.trim(); draw(); };
+        d.addEventListener('click', async e => {
+          const b = e.target.closest('[data-mp]'); if (b) { st.pick = b.dataset.mp; draw(); return; }
+          if (e.target.closest('[data-mp-drive]')) { const u = await C.pickPhoto(); if (u) { st.gal.unshift({ src: u, thumb: u, title: 'Foto de Drive', tags: [] }); st.pick = u; draw(); } }
+        });
+      },
+      onSubmit: () => { if (!st.pick) throw new Error('Toca una foto para elegirla.'); return st.pick; }
+    });
+  }
+  async function mediaAction(act, i, btn) {
+    if (!W.media) W.media = [];
+    if (act === 'del') { W.media.splice(i, 1); return paint(); }
+    let url = '';
+    if (act === 'drive') url = await C.pickPhoto();
+    if (act === 'upload') {
+      const f = await pickFile(); if (!f) return;
+      btn.disabled = true; btn.textContent = 'Subiendo…';
+      try { url = await C.upload(await optimize(f)); } catch (e) { btn.disabled = false; return C.fail(e); }
+    }
+    if (!url) return;
+    W.media.unshift({ id: uid('medio'), src: url, title: 'Nueva foto', tags: mstate.tag ? [mstate.tag] : [] });
+    paint(); C.toast('Foto agregada. Ponle nombre y etiquetas, y recuerda «Guardar y publicar».', 'ok');
   }
 
   /* ---------------------------------------------------------------- crear, duplicar, eliminar, ordenar */
@@ -366,6 +444,7 @@
   /* ---------------------------------------------------------------- eventos */
   function bind() {
     root.addEventListener('input', e => {
+      if (e.target.matches && e.target.matches('[data-media-q]')) { mstate.q = e.target.value; clearTimeout(window.__taMq); window.__taMq = setTimeout(() => { paint(); const q = $('[data-media-q]', root); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }, 300); return; }
       const el = e.target.closest('[data-k]'); if (!el || el.tagName === 'SELECT') return;
       set(el.dataset.k, parse(el));
       const m = el.dataset.k.match(/^(categories|services|packages|promotions|faqs|terms)\.(\d+)\./);
@@ -374,6 +453,7 @@
       refreshSave();
     });
     root.addEventListener('change', e => {
+      if (e.target.dataset && e.target.dataset.mt !== undefined) { const m = W.media[Number(e.target.dataset.mt)], t = e.target.value; m.tags = e.target.checked ? [...new Set([...m.tags, t])] : m.tags.filter(x => x !== t); e.target.closest('.ta-tag').classList.toggle('is-on', e.target.checked); refreshSave(); return; }
       const t = e.target;
       if (t.dataset.cats) {
         const path = t.dataset.cats; let v = get(path).filter(x => x !== '*');
@@ -396,6 +476,9 @@
     root.addEventListener('click', async e => {
       if (e.target.closest('.ta-grip')) { e.preventDefault(); return; }
       const ib = e.target.closest('[data-img-act]'); if (ib) return imageAction(ib.closest('[data-img]'), ib.dataset.imgAct, ib).catch(C.fail);
+      const lkb = e.target.closest('[data-lk]'); if (lkb && lkb.tagName === 'BUTTON') return LK.act(lkb.dataset.lk, lkb.dataset.id, lkb).catch(C.fail);
+      const mb = e.target.closest('[data-media]'); if (mb) return mediaAction(mb.dataset.media, Number(mb.dataset.i), mb).catch(C.fail);
+      const tb = e.target.closest('[data-mtag]'); if (tb) { mstate.tag = tb.dataset.mtag; return paint(); }
       const lb = e.target.closest('[data-list-act]'); if (lb) { e.preventDefault(); return listAction(lb.dataset.listAct, lb.dataset.list, Number(lb.dataset.i)); }
       const fb = e.target.closest('[data-filter]'); if (fb) { filt[fb.dataset.filter] = fb.dataset.v; open.clear(); return paint(); }
       const a = e.target.closest('[data-ta]')?.dataset.ta;
@@ -418,6 +501,126 @@
   }
 
   /* ================================================================ cotizaciones de clientes */
+  /* ---------------------------------------------------------------- cotizaciones personalizadas (links para clientes) */
+  const LST = [['activo', 'Activo'], ['desactivado', 'Desactivado (solo lectura)'], ['revocado', 'Revocado']];
+  const linkUrl = t => new URL('../mi-cotizacion/#' + t, location.href).href;
+  const LK = {
+    rows: [], busy: false,
+    async load() {
+      const box = $('#ta-links'); if (!box) return;
+      try { const r = await C.api('GET', 'admin/enlaces'); LK.rows = r.links; LK.draw(); }
+      catch (e) { box.innerHTML = `<div class="notice notice--err">${E(e.message)}</div>`; }
+    },
+    draw() {
+      const box = $('#ta-links'); if (!box) return;
+      const catName = id => (W.categories.find(c => c.id === id) || {}).name || id;
+      const pkgName = id => (W.packages.find(p => p.id === id) || {}).name || id;
+      const when = t => t ? new Date(t).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' }) : '—';
+      box.innerHTML = `<div class="ta-media__bar"><button class="btn btn--accent" type="button" data-lk="new">${C.icon.plus} Nueva cotización personalizada</button>
+          <span class="muted">Genera un link único para cada cliente. El cliente solo modifica lo que tú permitas y el total se calcula en el servidor.</span></div>
+        ${LK.rows.length ? `<div class="ta-tablewrap"><table class="ta-table"><thead><tr><th>Cliente</th><th>Categoría</th><th>Punto de partida</th><th>Total</th><th>Último cambio del cliente</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>
+          ${LK.rows.map(r => `<tr><td><strong>${E(r.client.name)}</strong><br><small>${E(r.client.phone)}${r.client.event_date ? ' · ' + E(r.client.event_date) : ''}</small></td>
+            <td>${E(catName(r.category))}</td><td>${r.base.mode === 'package' ? E(pkgName(r.base.package)) : 'Desde cero'}<br><small>${r.selected} servicio${r.selected === 1 ? '' : 's'} agregados · ${r.changes} cambio${r.changes === 1 ? '' : 's'} del cliente</small></td>
+            <td><strong>${money(r.total)}</strong></td><td>${when(r.client_updated_at)}<br><small>Actualizada ${when(r.updated_at)}</small></td>
+            <td><span class="badge ta-st ta-st--${r.status === 'activo' ? 'published' : r.status === 'revocado' ? 'off' : 'draft'}">${E(label(LST, r.status))}</span></td>
+            <td class="ta-acts">
+              <button class="btn btn--sm" type="button" data-lk="view" data-id="${E(r.id)}">${C.icon.eye} Ver y editar</button>
+              ${r.status !== 'revocado' ? `<button class="btn btn--sm" type="button" data-lk="copy" data-id="${E(r.id)}">Copiar link</button>
+              <a class="btn btn--sm" href="https://wa.me/${E(String(r.client.phone).replace(/\D/g, '').replace(/^(\d{10})$/, '52$1'))}?text=${encodeURIComponent(`Hola ${r.client.name.split(' ')[0]}, te compartimos tu cotización personalizada de Jorge Arreola Fotografía. Puedes ajustarla aquí y se guarda sola: ${linkUrl(r.token)}`)}" target="_blank" rel="noopener">Enviar por WhatsApp</a>
+              <button class="btn btn--sm" type="button" data-lk="${r.status === 'activo' ? 'off' : 'on'}" data-id="${E(r.id)}">${r.status === 'activo' ? 'Desactivar' : 'Activar'}</button>
+              <button class="btn btn--sm btn--ghost" type="button" data-lk="revoke" data-id="${E(r.id)}">Revocar link</button>` : ''}
+              <button class="btn btn--sm" type="button" data-lk="dup" data-id="${E(r.id)}">Duplicar</button>
+              <button class="btn btn--sm btn--ghost" type="button" data-lk="del" data-id="${E(r.id)}">${C.icon.trash} Eliminar</button></td></tr>`).join('')}
+        </tbody></table></div>` : '<p class="muted">Todavía no hay cotizaciones personalizadas.</p>'}`;
+    },
+    form(L = null) {
+      const cats = W.categories.filter(c => c.status === 'published');
+      const cat = L ? L.category : (cats[0] || {}).id, cl = L ? L.client : {};
+      const pk = L ? L.base : { mode: 'package', package: '' }, al = L ? L.allowed : { services: [], hours: true }, pr = L ? L.prices : { services: {}, extra_hour: {}, package: null };
+      const svcs = W.services.filter(s => s.status === 'published' && (s.categories.includes('*') || s.categories.includes(cat)) && s.addable !== false);
+      const pkgs = W.packages.filter(p => p.status === 'published' && p.category === cat);
+      const priceOf = s => s.pricing.type === 'block' && s.pricing.first_price !== null ? s.pricing.first_price : s.pricing.price;
+      return `<div class="lk-form">
+        <fieldset class="lk-fs"><legend>Cliente y evento</legend><div class="ta-grid2">
+          <label class="field"><span class="field__label">Nombre</span><input name="name" value="${E(cl.name || '')}" maxlength="80" required></label>
+          <label class="field"><span class="field__label">Teléfono (WhatsApp)</span><input name="phone" value="${E(cl.phone || '')}" inputmode="tel" maxlength="16" required></label>
+          <label class="field"><span class="field__label">Correo (opcional)</span><input name="email" type="email" value="${E(cl.email || '')}" maxlength="120"></label>
+          <label class="field"><span class="field__label">Fecha del evento</span><input name="event_date" type="date" value="${E(cl.event_date || '')}"></label>
+          <label class="field"><span class="field__label">Lugar</span><input name="place" value="${E(cl.place || '')}" maxlength="160"></label>
+          <label class="field"><span class="field__label">Tipo de evento</span><select name="category"${L ? ' disabled' : ''} data-lk-cat>${cats.map(c => `<option value="${E(c.id)}"${c.id === cat ? ' selected' : ''}>${E(c.name)}</option>`).join('')}</select></label></div></fieldset>
+        <fieldset class="lk-fs"><legend>Punto de partida</legend>
+          <label class="field"><select name="base"${L ? ' disabled' : ''}><option value="">Construido desde cero</option>${pkgs.map(p => `<option value="${E(p.id)}"${pk.mode === 'package' && pk.package === p.id ? ' selected' : ''}>${E(p.name)} · ${money(p.price)}</option>`).join('')}</select></label>
+          <div class="ta-grid2"><label class="field"><span class="field__label">Precio especial del paquete (opcional)</span><input name="pkg_price" inputmode="numeric" value="${pr.package ?? ''}" placeholder="Precio de catálogo"></label>
+          <label class="field"><span class="field__label">Precio especial de hora adicional (opcional)</span><input name="xh" inputmode="numeric" value="${pr.extra_hour?.photo ?? pr.extra_hour?.combo ?? ''}" placeholder="Tarifa de catálogo"></label></div>
+          <label class="check"><input type="checkbox" name="hours"${al.hours ? ' checked' : ''}> El cliente puede cambiar las horas</label></fieldset>
+        <fieldset class="lk-fs"><legend>Servicios que el cliente puede modificar</legend><p class="muted">Marca lo que podrá agregar o ajustar. Si escribes un precio, ese será su precio en esta cotización (el cliente no puede cambiarlo).</p>
+          <ul class="lk-svcs">${svcs.map(s => `<li><label class="check"><input type="checkbox" name="svc" value="${E(s.id)}"${al.services.includes(s.id) ? ' checked' : ''}> <span>${E(s.name)}<small> · catálogo ${money(priceOf(s))}</small></span></label>
+            <input class="lk-price" name="p_${E(s.id)}" inputmode="numeric" value="${pr.services?.[s.id] ?? ''}" placeholder="Precio especial" aria-label="Precio especial de ${E(s.name)}"></li>`).join('')}</ul></fieldset>
+        <fieldset class="lk-fs"><legend>Condiciones para este cliente</legend><textarea name="conditions" rows="3" maxlength="2000">${E(L ? L.conditions : '')}</textarea></fieldset></div>`;
+    },
+    read(f, L) {
+      const n = v => { const s = String(v || '').replace(/[^\d]/g, ''); return s === '' ? null : Number(s); };
+      const services = [...f.querySelectorAll('[name=svc]:checked')].map(i => i.value), prices = { services: {}, extra_hour: {}, package: n(f.pkg_price.value) };
+      for (const i of f.querySelectorAll('.lk-price')) { const v = n(i.value); if (v !== null) prices.services[i.name.slice(2)] = v; }
+      const xh = n(f.xh.value); if (xh !== null) prices.extra_hour = { photo: xh, video: xh, combo: xh };
+      const client = { name: f.elements.namedItem('name').value.trim(), phone: f.phone.value.trim(), email: f.email.value.trim(), event_date: f.event_date.value, place: f.place.value.trim() };
+      if (client.name.length < 2) throw new Error('Escribe el nombre del cliente.');
+      if (client.phone.replace(/\D/g, '').length < 10) throw new Error('Escribe un teléfono de 10 dígitos.');
+      const body = { client, allowed: { services, hours: f.hours.checked, travel: true }, prices, conditions: f.conditions.value };
+      if (!L) { body.category = f.category.value; body.base = f.base.value ? { mode: 'package', package: f.base.value } : { mode: 'custom' }; }
+      return body;
+    },
+    async create() {
+      if (dirty()) C.toast('Tienes cambios del catálogo sin guardar: la cotización usa los precios ya publicados.', 'warn');
+      const r = await C.openDialog({
+        title: 'Nueva cotización personalizada', submit: 'Crear y generar link', wide: true, body: LK.form(),
+        onOpen: d => {
+          const wire = () => { d.querySelector('[data-lk-cat]').onchange = e => {
+            const f = d.querySelector('form'), client = { name: f.elements.namedItem('name').value, phone: f.phone.value, email: f.email.value, event_date: f.event_date.value, place: f.place.value };
+            d.querySelector('.lk-form').outerHTML = LK.form({ category: e.target.value, client, base: { mode: 'package', package: '' }, allowed: { services: [], hours: true }, prices: {}, conditions: f.conditions.value }).replace(/ disabled/g, '');
+            wire();
+          }; };
+          wire();
+        },
+        onSubmit: f => C.api('POST', 'admin/enlaces', LK.read(f))
+      });
+      if (!r) return;
+      await LK.load(); LK.share(r.link);
+    },
+    share(L) {
+      const url = linkUrl(L.token);
+      C.openDialog({ title: 'Link listo', submit: '', cancel: 'Cerrar', body: `<p>Comparte este link con <strong>${E(L.client.name)}</strong>. Cada cambio que haga se guarda y lo verás en esta lista.</p>
+        <label class="field"><span class="field__label">Link de la cotización</span><input readonly value="${E(url)}" onfocus="this.select()"></label>
+        <p style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn btn--primary" type="button" data-copy="${E(url)}">Copiar link</button>
+        <a class="btn" target="_blank" rel="noopener" href="https://wa.me/${E(String(L.client.phone).replace(/\D/g, '').replace(/^(\d{10})$/, '52$1'))}?text=${encodeURIComponent(`Hola ${L.client.name.split(' ')[0]}, te compartimos tu cotización personalizada de Jorge Arreola Fotografía. Puedes ajustarla aquí y se guarda sola: ${url}`)}">Enviar por WhatsApp</a>
+        <a class="btn" target="_blank" rel="noopener" href="${E(url)}">Abrir como cliente</a></p>`,
+        onOpen: d => d.addEventListener('click', e => { const b = e.target.closest('[data-copy]'); if (b) navigator.clipboard.writeText(b.dataset.copy).then(() => C.toast('Link copiado.', 'ok')); }) });
+    },
+    async view(id) {
+      const { link: L } = await C.api('GET', 'admin/enlaces/' + id);
+      const when = t => new Date(t).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' });
+      const r = L.result;
+      const extra = `<div class="lk-view"><h3>Selección actual · ${money(r.total)}</h3>
+          <ul class="lk-lines">${r.lines.map(l => `<li><span>${E(l.label)}</span><b>${E(l.amount === null || l.amount === undefined ? 'Por confirmar' : money(l.amount))}</b></li>`).join('')}</ul>
+          ${r.included.length ? `<p class="muted">Incluye: ${r.included.map(i => E(i.label)).join(' · ')}</p>` : ''}
+          <h3>Historial de cambios</h3><ol class="lk-hist">${[...L.history].reverse().map(h => `<li><strong>${h.actor === 'cliente' ? 'Cliente' : 'Estudio'}</strong> · ${when(h.at)} · ${money(h.total)}<br><small>${(h.changes || []).map(E).join(' · ')}</small></li>`).join('')}</ol></div>`;
+      const res = await C.openDialog({ title: `Cotización de ${L.client.name}`, submit: L.status === 'revocado' ? '' : 'Guardar cambios', cancel: 'Cerrar', wide: true,
+        body: (L.status === 'revocado' ? '<div class="notice notice--warn">Este link está revocado. Duplica la cotización para generar uno nuevo.</div>' : '') + extra + (L.status === 'revocado' ? '' : LK.form(L)),
+        onSubmit: f => C.api('PUT', 'admin/enlaces/' + id, LK.read(f, L)) });
+      if (res) { C.toast('Cotización actualizada.', 'ok'); LK.load(); }
+    },
+    async act(a, id, btn) {
+      const row = LK.rows.find(r => r.id === id);
+      if (a === 'new') return LK.create();
+      if (a === 'view') return LK.view(id);
+      if (a === 'copy') { await navigator.clipboard.writeText(linkUrl(row.token)); return C.toast('Link copiado.', 'ok'); }
+      if (a === 'off' || a === 'on') { await C.api('PUT', 'admin/enlaces/' + id, { status: a === 'on' ? 'activo' : 'desactivado' }); C.toast(a === 'on' ? 'El cliente puede volver a modificarla.' : 'El cliente ya no puede modificarla (sí puede verla).', 'ok'); return LK.load(); }
+      if (a === 'revoke') { if (!await C.askConfirm({ title: 'Revocar link', text: `El link de ${E(row.client.name)} dejará de funcionar de inmediato. La cotización y su historial se conservan.`, submit: 'Revocar' })) return; await C.api('POST', `admin/enlaces/${id}/revocar`); C.toast('Link revocado.', 'ok'); return LK.load(); }
+      if (a === 'dup') { const r = await C.api('POST', `admin/enlaces/${id}/duplicar`); await LK.load(); return LK.share(r.link); }
+      if (a === 'del') { if (!await C.askConfirm({ title: 'Eliminar cotización', text: `Se eliminará la cotización de ${E(row.client.name)} con su historial, y su link dejará de funcionar. No se puede deshacer.`, submit: 'Eliminar' })) return; await C.api('DELETE', 'admin/enlaces/' + id); return LK.load(); }
+    }
+  };
+
   const Q = {
     f: { q: '', status: '', category: '', from: '', to: '' }, list: [], cur: null,
     async load() {

@@ -6,9 +6,12 @@
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const p = x => root + x, behavior = reduce ? 'auto' : 'smooth';
   document.documentElement.classList.add('js');
-  document.title = S.brand + (B.dataset.title ? ' · ' + B.dataset.title : '');
+  // Las páginas con SEO propio (canónica en el HTML) conservan su título; las demás usan marca · sección.
+  if (!document.querySelector('link[rel="canonical"]')) document.title = S.brand + (B.dataset.title ? ' · ' + B.dataset.title : '');
   const logo = (k, alt = '') => `<img src="${p(S.logos[k])}" width="1841" height="563" alt="${esc(alt)}">`;
   const waUrl = `https://wa.me/${S.whatsapp}`;
+  // Icono oficial de WhatsApp (Simple Icons, CC0), en vector.
+  const WA_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></svg>';
   const accessHtml = cls => `<div class="${cls}">${(S.access || []).map(a => `<a class="btn-access" href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.label)}</a>`).join('')}</div>`;
   const anchor = id => (home ? '' : p('index.html')) + '#' + id;
   const years = new Date().getFullYear();
@@ -41,9 +44,35 @@
     <nav aria-label="Menú principal"><ul id="menu-list">${menuItems(secs)}</ul>${accessHtml('access')}</nav></div>`;
   B.append(menu);
   $('#site-footer').innerHTML = `<footer class="ftr"><div class="ftr__logo"><a href="${p('index.html')}" aria-label="${esc(S.brand)}, inicio">${logo('n', S.brand)}</a></div>
-    <div class="ftr__in"><nav aria-label="Pie de página"><ul>${['fifteen', 'portrait', 'wedding'].map(k => `<li><a href="${p(k + '/index.html')}">${k}.</a></li>`).join('')}<li><a href="${p('cotizador/index.html')}">cotizador.</a></li><li><a href="${p('contacto/index.html')}">Contacto.</a></li></ul></nav>
-    <div>${accessHtml('ftr__access')}<p style="margin-top:14px"><a href="${waUrl}" target="_blank" rel="noopener">WhatsApp ${esc(S.phoneDisplay)}</a> · <a href="mailto:${esc(S.email)}" style="text-transform:none">${esc(S.email)}</a><br>All Rights Reserved © ${years}${S.credit ? '<br>' + esc(S.credit) : ''}</p></div>
+    <div class="ftr__in"><nav aria-label="Pie de página"><ul>${['fifteen', 'portrait', 'wedding'].map(k => `<li><a href="${p(k + '/index.html')}">${k}.</a></li>`).join('')}<li><a href="${p('cotizador/index.html')}">cotizador.</a></li><li><a href="${p('contacto/index.html')}">Contacto.</a></li></ul><ul class="ftr__svc">${[['bodas', 'Bodas'], ['xv-anos', 'XV años'], ['bautizos', 'Bautizos'], ['cumpleanos', 'Cumpleaños'], ['eventos', 'Eventos'], ['sesiones', 'Sesiones']].map(([k, t]) => `<li><a href="${p(k + '/')}">${t}</a></li>`).join('')}</ul></nav>
+    <div>${accessHtml('ftr__access')}<p style="margin-top:14px"><a class="wa-btn" href="${waUrl}" target="_blank" rel="noopener" aria-label="Escribir por WhatsApp al ${esc(S.phoneDisplay)}">${WA_ICON}<span>WhatsApp ${esc(S.phoneDisplay)}</span></a></p><p><a href="mailto:${esc(S.email)}" style="text-transform:none">${esc(S.email)}</a><br>All Rights Reserved © ${years}${S.credit ? '<br>' + esc(S.credit) : ''}</p></div>
     <a class="up" href="#" aria-label="Volver arriba"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M5 15l7-7 7 7" stroke="currentColor" stroke-width="1.4" fill="none"/></svg></a></div></footer>`;
+
+  /* SEO del panel, enlace de reseñas y medición (GA4 solo si el estudio configuró un ID real). */
+  (async () => {
+    const loc = /^(localhost|127\.0\.0\.1)$/.test(location.hostname), api = ((loc ? localStorage.getItem('ja_api') : S.adminApi) || '').replace(/\/+$/, ''); if (!api) return;
+    let seo = null;
+    try { const c = JSON.parse(sessionStorage.getItem('ja_seo') || 'null'); if (c && Date.now() - c.t < 600000) seo = c.v; } catch { /* sin caché */ }
+    if (!seo) { try { const r = await fetch(api + '/public/seo'); if (r.ok) { seo = (await r.json()).seo; sessionStorage.setItem('ja_seo', JSON.stringify({ t: Date.now(), v: seo })); } } catch { return; } }
+    if (!seo) return;
+    const here = location.pathname.replace(/index\.html$/, ''), pg = (seo.pages || []).find(x => x.path === here || (x.path === '/' && here === '/'));
+    if (pg) {
+      if (pg.title && document.title !== pg.title) document.title = pg.title;
+      const md = document.querySelector('meta[name="description"]'); if (md && pg.description) md.content = pg.description;
+      const cn = document.querySelector('link[rel="canonical"]'); if (cn && pg.canonical) cn.href = pg.canonical;
+      if (!pg.index && !document.querySelector('meta[name="robots"]')) { const m = document.createElement('meta'); m.name = 'robots'; m.content = 'noindex'; document.head.append(m); }
+    }
+    if (seo.review_url && /^https:\/\//.test(seo.review_url)) {
+      const f = document.querySelector('.ftr__in > div p'); if (f && !document.querySelector('.ftr__review')) f.insertAdjacentHTML('afterend', `<p class="ftr__review"><a href="${esc(seo.review_url)}" target="_blank" rel="noopener">Comparte tu experiencia en Google</a></p>`);
+    }
+    if (/^G-[A-Z0-9]{4,16}$/.test(seo.ga4_id || '')) {
+      window.dataLayer = window.dataLayer || []; window.gtag = function () { window.dataLayer.push(arguments); };
+      gtag('js', new Date()); gtag('config', seo.ga4_id, { anonymize_ip: true, allow_google_signals: false, allow_ad_personalization_signals: false });
+      const s = document.createElement('script'); s.async = true; s.src = 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(seo.ga4_id); document.head.append(s);
+      window.jaTrack = (ev, params = {}) => gtag('event', ev, params);
+      document.addEventListener('click', e => { const a = e.target.closest('a[href*="wa.me/"]'); if (a) window.jaTrack('whatsapp_click', { page: here }); });
+    }
+  })();
 
   const ia = $('#intro-access'); if (ia) ia.outerHTML = accessHtml('access').replace('<div class="access">', `<div class="access"><a class="btn-access btn-access--quote" href="${p('cotizador/index.html')}">Cotizar precios y paquetes <span aria-hidden="true">↗</span></a>`);
   const hdr = $('#hdr'), btn = $('.menubtn');
@@ -442,7 +471,7 @@
   if (form) {
     const wa = /^\d{10,15}$/.test(S.whatsapp || ''), mail = /^\S+@\S+\.\S+$/.test(S.email || ''), st = $('#status');
     const direct = $('#direct');
-    direct.innerHTML = (wa ? `<a class="btn btn--wa" href="https://wa.me/${S.whatsapp}" target="_blank" rel="noopener">Escribir por WhatsApp</a><span class="wanum">${esc(S.phoneDisplay)}</span><br>` : '') + (mail ? `<a class="link" href="mailto:${esc(S.email)}">${esc(S.email)}</a>` : '') +
+    direct.innerHTML = (wa ? `<a class="btn btn--wa" href="https://wa.me/${S.whatsapp}" target="_blank" rel="noopener">${WA_ICON}<span>Escribir por WhatsApp</span></a><span class="wanum">${esc(S.phoneDisplay)}</span><br>` : '') + (mail ? `<a class="link" href="mailto:${esc(S.email)}">${esc(S.email)}</a>` : '') +
       (wa || mail ? '' : '<p class="note">Falta configurar tu WhatsApp y correo en <code>assets/js/config.js</code>.</p>');
     const t = new URLSearchParams(location.search).get('tipo'); if (t && form.tipo.querySelector(`[value="${t}"]`)) form.tipo.value = t;
     const rules = { nombre: v => v.trim().length >= 2 || 'Escribe tu nombre.', correo: v => /^\S+@\S+\.\S+$/.test(v) || 'Escribe un correo válido, como nombre@dominio.com.', tipo: v => !!v || 'Elige el tipo de sesión.', mensaje: v => v.trim().length >= 10 || 'Cuéntame un poco más (mínimo 10 caracteres).' };

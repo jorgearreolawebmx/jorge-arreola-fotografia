@@ -149,6 +149,8 @@
       <a class="nav-link${r.type === 'home' ? ' is-active' : ''}" href="#/">Inicio</a>
       <a class="nav-link${r.type === 'library' ? ' is-active' : ''}" href="#/biblioteca">Biblioteca <span class="count">${libCount || ''}</span></a>
       <a class="nav-link${r.type === 'tarifario' ? ' is-active' : ''}" href="#/tarifario">Cotizador de precios</a>
+      <a class="nav-link${r.type === 'seo' && r.tab !== 'google' ? ' is-active' : ''}" href="#/seo">SEO del sitio</a>
+      <a class="nav-link${r.type === 'seo' && r.tab === 'google' ? ' is-active' : ''}" href="#/seo/google">Reseñas y Google</a>
       <div class="side__label"><span>Portafolio</span><span class="side__hint" title="Arrastra para cambiar el orden (en celular, mantén presionado)">arrastra para ordenar</span></div>
       <ul class="tree" data-sort="cat">${tree.categories.map(c => `
         <li data-sort-id="${esc(c.id)}"><div class="t-row${active('cat', c.id)}" data-drop="cat:${esc(c.id)}">${toggle('c:' + c.id, c.name)}
@@ -213,6 +215,7 @@
     const [a, b] = h.split('/');
     if (a === 'biblioteca') return { type: 'library' };
     if (a === 'tarifario') return { type: 'tarifario', tab: b || '' };
+    if (a === 'seo') return { type: 'seo', tab: b || '' };
     if (a === 'c' && b) return { type: 'cat', id: b };
     if (a === 's' && b) return { type: 'sec', id: b };
     if (a === 'g' && b) return { type: 'gal', id: b };
@@ -232,6 +235,7 @@
       if (r.type === 'home') await viewHome(seq);
       else if (r.type === 'library') await viewLibrary(seq);
       else if (r.type === 'tarifario') await window.JATarifarioAdmin.view(main, tarifarioCtx, r.tab);
+      else if (r.type === 'seo') await window.JASeoAdmin.view(main, tarifarioCtx, r.tab);
       else if (r.type === 'cat') viewCategory(r.id);
       else if (r.type === 'sec') viewSection(r.id);
       else if (r.type === 'gal') await viewGallery(r.id, seq);

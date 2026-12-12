@@ -119,9 +119,14 @@ function computeQuote(K, sel) {
           continue;
         }
         included.set(it.service, (included.get(it.service) || 0) + q);
-        out.included.push({ id: s.id, label: s.name, qty: q, unit: unitText(s, q) });
+        out.included.push({ id: s.id, label: it.detail ? `${s.name} · ${it.detail}` : s.name, qty: q, unit: unitText(s, q) });
       }
-      for (const t of pkg.text_items || []) out.included.push({ id: null, label: t, qty: null, unit: '' });
+      // Un texto del paquete que repite un servicio incluido no se lista dos veces: se queda el más descriptivo.
+      for (const t of pkg.text_items || []) {
+        const low = t.toLowerCase(), dup = out.included.find(x => { const l = x.label.toLowerCase(); return low.startsWith(l) || l.startsWith(low); });
+        if (dup) { if (t.length > dup.label.length) dup.label = t; continue; }
+        out.included.push({ id: null, label: t, qty: null, unit: '' });
+      }
       const xh = clampInt(cov.extra_hours || 0, 0, 24);
       if (xh) {
         const r = cat.extra_hour && cat.extra_hour[type];
@@ -139,6 +144,8 @@ function computeQuote(K, sel) {
     const H = cat.hours || { min: 1, max: 12 };
     const hv = Math.round(Number(cov.hours || H.default || H.min) * 2) / 2;
     hours = Math.min(Math.max(H.max || 12, 1), Math.max(H.min || 1, Number.isFinite(hv) ? hv : (H.min || 1)));
+    const b0 = cat.base && cat.base[type];
+    if (b0 && num(b0.hours) && num(b0.price) && hours < b0.hours) hours = b0.hours;   // la tarifa mínima fija la duración mínima
     out.title = mode === 'hours' ? 'Cobertura por horas' : 'Paquete a la medida';
     const r = coverageRate(cat, type, hours);
     line('coverage', `${COVERAGE_LABEL[type]} · ${hours} ${hours === 1 ? 'hora' : 'horas'}${type === 'combo' ? ' compartidas' : ''}`, r, { qty: hours });

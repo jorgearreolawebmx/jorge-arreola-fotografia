@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /panel/
+Disallow: /admin/
+Disallow: /mi-cotizacion/
+
+Sitemap: https://jorge-arreola-fotografia.com/sitemap.xml

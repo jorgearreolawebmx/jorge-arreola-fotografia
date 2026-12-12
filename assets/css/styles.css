@@ -1,9 +1,9 @@
 /* Tokens de identidad: blanco, café arena #D6B58A y negro */
 :root{--accent:#D6B58A;--accent-dark:#9C7A4B;--pink:#8E3B2E;--ink:#1F1F1F;--black:#0C0C0C;--light:#CFCFCF;--mid:#808080;--line:rgba(255,255,255,.35);
---font:'Roboto','Helvetica Neue',Arial,sans-serif;--maxw:1350px}
+--font:'Jost','Futura','Avenir Next','Helvetica Neue',Arial,sans-serif;--display:'Bodoni Moda','Didot','Bodoni 72',Georgia,'Times New Roman',serif;--editorial:'Cormorant Garamond',Garamond,Georgia,serif;--maxw:1350px}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--ink);color:#fff;font:200 16px/1.6 var(--font);letter-spacing:1.55px}
+body{margin:0;background:var(--ink);color:#fff;font:300 16px/1.6 var(--font);letter-spacing:1.2px}
 body.lock{overflow:hidden}
 img{max-width:100%;display:block}
 a{color:inherit;text-decoration:none}
@@ -12,7 +12,7 @@ button{font:inherit;color:inherit;letter-spacing:inherit;cursor:pointer}
 :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .skip{position:absolute;left:-999px;top:0;background:var(--accent);color:var(--black);padding:10px 16px;z-index:2000}
 .skip:focus{left:0}
-h1,h2{margin:0;font-weight:100;text-transform:uppercase;line-height:1.15}
+h1,h2{margin:0;font-family:var(--display);font-weight:400;text-transform:uppercase;line-height:1.15}
 
 /* Header fijo: transparente arriba, sólido al hacer scroll */
 .hdr{position:fixed;inset:0 0 auto;z-index:900;height:80px;border-bottom:1px solid transparent;transition:background .3s,border-color .3s}
@@ -108,7 +108,7 @@ background:var(--ink) center center/cover no-repeat}
 .cgrid p{margin:0 0 24px;max-width:46ch}
 .btn{display:inline-block;border:1px solid var(--accent);color:var(--accent);background:none;padding:14px 28px;font-weight:300;letter-spacing:3px;transition:background .2s,color .2s}
 .btn:hover{background:var(--accent);color:var(--black)}
-.btn--wa{background:#25D366;border-color:#25D366;color:var(--black);margin-right:16px}.btn--wa:hover{background:#fff;border-color:#fff}
+.btn--wa{margin-right:16px}
 .link{text-decoration:underline;text-underline-offset:6px}
 .note{color:var(--light);border:1px dashed var(--mid);padding:12px 16px}
 .field{margin-bottom:22px}
@@ -176,8 +176,11 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--accent)}
 .ftr__access{display:flex;flex-wrap:wrap;gap:12px}
 .ftr .btn-access{color:#fff;letter-spacing:2px;font-size:11px}
 .ftr .btn-access:hover{color:var(--black)}
-.btn--wa{background:var(--accent);border-color:var(--accent);color:var(--black)}
-.btn--wa:hover{background:#fff;border-color:#fff}
+.btn--wa,.wa-btn{display:inline-flex;align-items:center;gap:12px;min-height:50px;padding:0 22px;background:#161514;border:1px solid rgba(214,181,138,.55);color:#f3eee6;font:400 12px/1 var(--font);letter-spacing:2.4px;text-transform:uppercase;text-decoration:none;transition:border-color .3s,background .3s,color .3s}
+.btn--wa svg,.wa-btn svg{width:20px;height:20px;flex:none;fill:currentColor;transition:transform .35s cubic-bezier(.2,.7,.2,1)}
+.btn--wa:hover,.wa-btn:hover{background:#0d0d0c;border-color:#d6b58a;color:#d6b58a}
+.btn--wa:hover svg,.wa-btn:hover svg{transform:rotate(-8deg) scale(1.06)}
+.btn--wa:focus-visible,.wa-btn:focus-visible{outline:2px solid #d6b58a;outline-offset:3px}
 .wanum{display:block;margin-top:10px;letter-spacing:3px;color:var(--light)}
 .cta .wanum{display:inline;margin:0 0 0 8px}
 @media (max-width:767px){
@@ -379,3 +382,6 @@ html{overflow-x:clip}
 @media (max-width:1024px){.hdr-quote{margin-right:4px;padding:0 12px;font-size:11px;letter-spacing:1.8px}}
 /* En celular el logo ocupa el encabezado: el acceso queda en la portada y en el menú. */
 @media (max-width:600px){.hdr-quote{display:none}}
+.ftr__svc{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:10px!important;font-size:12px;letter-spacing:1.6px;text-transform:none}
+.ftr__review{margin-top:10px;font-size:12px;letter-spacing:1px}
+.ftr__review a{color:inherit;opacity:.8;text-underline-offset:4px}

@@ -1,6 +1,6 @@
 /* Páginas por servicio (bodas, XV años, bautizos, cumpleaños, eventos, sesiones). Móvil primero. */
 .sv{background:#F4EFE7;color:#1F1F1F;letter-spacing:.2px;overflow-x:clip}
-.sv h1,.sv h2,.sv h3{font-family:var(--display);text-transform:none;letter-spacing:-.01em;font-weight:400}
+.sv h1,.sv h2,.sv h3{font-family:var(--display);text-transform:none;letter-spacing:-.01em;font-weight:300}
 .sv-eyebrow{margin:0 0 12px;font-size:11px;font-weight:500;letter-spacing:.24em;text-transform:uppercase;color:#9C7A4B}
 .sv-hero{position:relative;display:grid;min-height:min(86vh,760px);color:#fff;background:#151515;padding-top:var(--hdr-h,76px)}
 .sv-hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.62}

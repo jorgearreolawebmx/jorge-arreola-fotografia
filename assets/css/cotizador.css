@@ -2,7 +2,7 @@
    Titulares en Cormorant Garamond; textos y controles en Roboto. Primero celular; escritorio en min-width.
    Animaciones solo con transform y opacity; se apagan con prefers-reduced-motion. */
 .cz,.cz-dlg,.cz-toast{--ink:#151515;--ivory:#F4EFE7;--ivory2:#EDE6DA;--paper:#FBF8F3;--gold:#D6B58A;--gold-d:#9B7A4E;--line:rgba(255,255,255,.13);--dline:rgba(21,21,21,.12);--soft:#B9B2A7;--dsoft:#5E5850;
-  --serif:'Bodoni Moda','Didot','Bodoni 72',Georgia,serif;--sans:'Jost','Futura','Avenir Next','Helvetica Neue',sans-serif;--editorial:'Cormorant Garamond',Garamond,Georgia,serif;--ease:cubic-bezier(.2,.7,.2,1);--pad:clamp(18px,5vw,72px)}
+  --serif:'Helvetica Neue','Inter',Helvetica,Arial,sans-serif;--sans:'Jost','Futura','Avenir Next','Helvetica Neue',sans-serif;--editorial:'Cormorant Garamond',Garamond,Georgia,serif;--ease:cubic-bezier(.2,.7,.2,1);--pad:clamp(18px,5vw,72px)}
 .cz{background:var(--ink);color:#EDE8E1;font-family:var(--sans);font-weight:300;letter-spacing:.2px;overflow-x:clip}
 .cz-dlg{font-family:var(--sans);font-weight:300}
 :where(.cz,.cz-dlg) :is(h1,h2,h3,p,ul,ol,dl,dd,figure){margin:0}

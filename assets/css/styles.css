@@ -1,6 +1,6 @@
 /* Tokens de identidad: blanco, café arena #D6B58A y negro */
 :root{--accent:#D6B58A;--accent-dark:#9C7A4B;--pink:#8E3B2E;--ink:#1F1F1F;--black:#0C0C0C;--light:#CFCFCF;--mid:#808080;--line:rgba(255,255,255,.35);
---font:'Jost','Futura','Avenir Next','Helvetica Neue',Arial,sans-serif;--display:'Bodoni Moda','Didot','Bodoni 72',Georgia,'Times New Roman',serif;--editorial:'Cormorant Garamond',Garamond,Georgia,serif;--maxw:1350px}
+--font:'Jost','Futura','Avenir Next','Helvetica Neue',Arial,sans-serif;--display:'Helvetica Neue','Inter',Helvetica,Arial,sans-serif;--editorial:'Cormorant Garamond',Garamond,Georgia,serif;--maxw:1350px}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--ink);color:#fff;font:300 16px/1.6 var(--font);letter-spacing:1.2px}
@@ -12,7 +12,7 @@ button{font:inherit;color:inherit;letter-spacing:inherit;cursor:pointer}
 :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .skip{position:absolute;left:-999px;top:0;background:var(--accent);color:var(--black);padding:10px 16px;z-index:2000}
 .skip:focus{left:0}
-h1,h2{margin:0;font-family:var(--display);font-weight:400;text-transform:uppercase;line-height:1.15}
+h1,h2{margin:0;font-family:var(--display);font-weight:300;text-transform:uppercase;line-height:1.15}
 
 /* Header fijo: transparente arriba, sólido al hacer scroll */
 .hdr{position:fixed;inset:0 0 auto;z-index:900;height:80px;border-bottom:1px solid transparent;transition:background .3s,border-color .3s}
